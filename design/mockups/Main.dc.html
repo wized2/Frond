@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Frond home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>body{margin:0}a{color:#7ED9A0}a:hover{color:#EEF5F0}</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;padding:40px 20px 24px;background-color:#0D110F;background-image:radial-gradient(#22302A 1px,transparent 1px);background-size:20px 20px;color:#EEF5F0;font-family:Inter,sans-serif;display:flex;flex-direction:column;gap:20px">
+  <div style="display:flex;align-items:center;gap:10px">
+    <svg width="36" height="36" viewBox="0 0 512 512" aria-hidden="true"><path transform="translate(-34 0)" d="M320 432C254 432 236 402 236 354V312C236 278 214 262 168 256C214 250 236 234 236 200V178C236 116 276 80 328 80C378 80 412 116 412 162C412 204 382 232 342 232C306 232 282 208 282 178C282 150 304 132 328 132C350 132 364 146 364 166" fill="none" stroke="#7ED9A0" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:24px">Frond</span>
+  </div>
+  <h1 style="margin:0;font-family:'Space Grotesk',sans-serif;font-size:30px">Your widgets</h1>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="height:167px;border-radius:20px;background:#171D1A;display:flex;align-items:center;justify-content:center">
+        <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="Battery 72 percent"><circle cx="60" cy="60" r="50" fill="none" stroke="#245C42" stroke-width="10"/><circle cx="60" cy="60" r="50" fill="none" stroke="#7ED9A0" stroke-width="10" stroke-linecap="round" stroke-dasharray="226 314" transform="rotate(-90 60 60)"/><text x="60" y="69" text-anchor="middle" fill="#EEF5F0" font-size="26" font-weight="700">72%</text></svg>
+      </div>
+      <span style="font-size:14px;color:#93A39A">Battery ring</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="height:167px;border-radius:20px;background:linear-gradient(160deg,#245C42,#12251C);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif">
+        <span style="font-size:58px;font-weight:700;line-height:1">09</span><span style="font-size:58px;font-weight:700;line-height:1;color:#7ED9A0">41</span>
+      </div>
+      <span style="font-size:14px;color:#93A39A">Stacked clock</span>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div style="border-radius:20px;background:#171D1A;padding:20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">Storage</span><span style="font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700">84 / 128 GB</span></div>
+      <div style="height:14px;border-radius:7px;background:#245C42"><div style="width:66%;height:14px;border-radius:7px;background:#7ED9A0"></div></div>
+    </div>
+    <span style="font-size:14px;color:#93A39A">Storage bar</span>
+  </div>
+  <a href="Create.dc.html" style="margin-top:auto;height:56px;border-radius:28px;background:#7ED9A0;color:#0D110F;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;text-decoration:none">+ New widget</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
