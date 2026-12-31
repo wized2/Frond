@@ -45,7 +45,8 @@ Google announced Create My Widget in May 2026, which makes widgets from plain-la
 
 ### 1. Format
 - [x] Widget format spec, version 1 (draft)
-- [ ] AI prompt file and example widgets
+- [x] AI prompt file (`docs/PROMPT.md`)
+- [ ] Test the prompt with several AIs and collect example widgets
 - [ ] Public hosting for the prompt link
 
 ### 2. Core app
