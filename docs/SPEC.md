@@ -25,7 +25,7 @@ Always prefer native. Use SVG or web only when native layers can't produce the l
 
 One grid cell is 100 units, so a 2 × 2 widget is 200 × 200. `x` and `y` start at the top left. The canvas scales to fit the real widget and the background fills the rest.
 
-Layers draw in order, first at the bottom.
+Layers draw in order, first at the bottom. Text is one line, centered vertically in its box. Strokes are centered on the shape's edge.
 
 ## Common fields
 
