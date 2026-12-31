@@ -1,0 +1,9 @@
+{
+  "rewrites": [{ "source": "/prompt", "destination": "/PROMPT.md" }],
+  "headers": [
+    {
+      "source": "/(prompt|PROMPT.md)",
+      "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }]
+    }
+  ]
+}
