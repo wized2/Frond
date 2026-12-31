@@ -109,7 +109,7 @@ Numeric fields accept a number or an expression:
 
 Operators: `+ - * / %`, `< > <= >= == !=`, parentheses, `min`, `max`, `round`.
 
-Text uses braces: `"{battery}%"`.
+In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
 
 Drawn time values don't update to the exact minute. Use a `clock` layer for time.
 
