@@ -91,7 +91,11 @@ Frond renders the HTML off screen and saves a picture of it. It is not a live we
 - `refresh` is `manual` or `data` (when a used value changes)
 - Use `{battery}` style placeholders for data
 
-This engine needs a prototype first to prove it renders reliably in the background.
+This engine is experimental. A prototype using a VirtualDisplay must first prove it renders reliably in the background.
+
+## Animation
+
+Not part of version 1. Remote Compose (Android 16+) is a candidate for a later version, with a static fallback on older Android.
 
 ## Data and expressions
 
