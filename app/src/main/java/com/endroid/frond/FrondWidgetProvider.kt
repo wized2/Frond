@@ -12,6 +12,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.AlarmClock
 import android.util.TypedValue
 import android.widget.RemoteViews
 
@@ -77,7 +79,9 @@ class FrondWidgetProvider : AppWidgetProvider() {
 
         fun update(context: Context, manager: AppWidgetManager, id: Int) {
             val views = try {
-                Store.get(context, id)?.let { build(context, manager, id, Parser.parse(it)) }
+                Store.get(context, id)?.let {
+                    build(context, manager, id, Parser.parse(it, Theme.colors(context)))
+                }
                     ?: message(context, id, context.getString(R.string.widget_empty))
             } catch (e: FrondError) {
                 message(context, id, e.message.orEmpty())
@@ -126,14 +130,25 @@ class FrondWidgetProvider : AppWidgetProvider() {
             }
 
             rendered.clocks.forEach { zone ->
-                place(zone, R.layout.zone_clock) {
-                    val layer = zone.layer
-                    val format = layer.strings["format"] ?: "HH:mm"
-                    setCharSequence(R.id.clock, "setFormat12Hour", format)
-                    setCharSequence(R.id.clock, "setFormat24Hour", format)
+                val layer = zone.layer
+                val timer = layer.type == "timer"
+                place(zone, if (timer) R.layout.zone_timer else R.layout.zone_clock) {
+                    val view = if (timer) R.id.timer else R.id.clock
+                    if (timer) {
+                        val down = layer.strings["mode"] != "up"
+                        val left = layer.until - System.currentTimeMillis()
+                        // A finished countdown stays at zero instead of going negative.
+                        val base = SystemClock.elapsedRealtime() + if (down) left.coerceAtLeast(0) else left
+                        setChronometer(view, base, null, !down || left > 0)
+                        setChronometerCountDown(view, down)
+                    } else {
+                        val format = layer.strings["format"] ?: "HH:mm"
+                        setCharSequence(view, "setFormat12Hour", format)
+                        setCharSequence(view, "setFormat24Hour", format)
+                    }
                     val size = layer.numbers["fontSize"]?.eval(emptyMap())?.toFloat() ?: 32f
-                    setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_PX, size * zone.scale * stretch)
-                    layer.strings["color"]?.let { setTextColor(R.id.clock, Parser.color(it)) }
+                    setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_PX, size * zone.scale * stretch)
+                    layer.strings["color"]?.let { setTextColor(view, Parser.color(it, Theme.colors(context))) }
                 }
             }
             rendered.taps.forEachIndexed { n, zone ->
@@ -159,6 +174,7 @@ class FrondWidgetProvider : AppWidgetProvider() {
                     Intent(context, FrondWidgetProvider::class.java).setAction(ACTION_REFRESH).setData(key),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
+                "open_alarms" -> activity(context, Intent(AlarmClock.ACTION_SHOW_ALARMS))
                 "open_app" -> context.packageManager.getLaunchIntentForPackage(tap.target)
                     ?.let { activity(context, it) }
                 else -> activity(context, Intent(Intent.ACTION_VIEW, Uri.parse(tap.target)))

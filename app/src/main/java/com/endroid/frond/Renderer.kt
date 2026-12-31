@@ -30,8 +30,20 @@ class Data(val values: Map<String, Double>, val names: Map<String, String>) {
             val battery = context.getSystemService(BatteryManager::class.java)
             val c = Calendar.getInstance()
             val date = Date(c.timeInMillis)
+            val memory = android.app.ActivityManager.MemoryInfo()
+            context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
+            val disk = android.os.StatFs(context.filesDir.path)
+            val alarm = context.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock
+            val gb = 1024.0 * 1024 * 1024
             return Data(
                 mapOf(
+                    "year" to c.get(Calendar.YEAR).toDouble(),
+                    "yearday" to c.get(Calendar.DAY_OF_YEAR).toDouble(),
+                    "ram" to (100.0 * (memory.totalMem - memory.availMem) / memory.totalMem).roundToLong().toDouble(),
+                    "ramFree" to memory.availMem / gb,
+                    "storage" to (100.0 * (disk.totalBytes - disk.availableBytes) / disk.totalBytes)
+                        .roundToLong().toDouble(),
+                    "storageFree" to disk.availableBytes / gb,
                     "battery" to battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
                         .coerceIn(0, 100).toDouble(),
                     "charging" to if (battery.isCharging) 1.0 else 0.0,
@@ -44,6 +56,9 @@ class Data(val values: Map<String, Double>, val names: Map<String, String>) {
                 mapOf(
                     "monthName" to SimpleDateFormat("MMM", Locale.getDefault()).format(date),
                     "dayName" to SimpleDateFormat("EEE", Locale.getDefault()).format(date),
+                    "nextAlarm" to (alarm?.let {
+                        android.text.format.DateFormat.getTimeFormat(context).format(Date(it.triggerTime))
+                    } ?: "--"),
                 ),
             )
         }
@@ -61,6 +76,8 @@ object Renderer {
 
     fun render(
         widget: Widget, data: Data, width: Int, height: Int, images: (String) -> Bitmap?,
+        /** Draws clocks and timers as plain text, for previews. */
+        still: Boolean = false,
     ): Rendered {
         var w = width.coerceAtLeast(1)
         var h = height.coerceAtLeast(1)
@@ -81,7 +98,7 @@ object Renderer {
         val top = (h - widget.rows * 100 * scale) / 2
         canvas.translate(left, top)
         canvas.scale(scale, scale)
-        val drawing = Drawing(canvas, data, scale, left, top, images)
+        val drawing = Drawing(canvas, data, scale, left, top, images, still)
         widget.layers.forEach { drawing.draw(it, 0f, 0f, 1f) }
         return Rendered(bitmap, drawing.taps, drawing.clocks)
     }
@@ -119,15 +136,19 @@ object Renderer {
         val left: Float,
         val top: Float,
         val images: (String) -> Bitmap?,
+        val still: Boolean,
     ) {
+        private var values = data.values
+        private var drawn = 0
         private val loaded = mutableMapOf<String, Bitmap?>()
         val taps = mutableListOf<Zone>()
         val clocks = mutableListOf<Zone>()
 
         private fun Layer.num(key: String, default: Float = 0f): Float =
-            numbers[key]?.eval(data.values)?.toFloat()?.takeIf { it.isFinite() } ?: default
+            numbers[key]?.eval(values)?.toFloat()?.takeIf { it.isFinite() } ?: default
 
         fun draw(layer: Layer, originX: Float, originY: Float, parentAlpha: Float) {
+            if (++drawn > 3000) throw FrondError("Too many shapes. Use smaller \"repeat\" counts.")
             if (layer.num("visible", 1f) == 0f) return
             val alpha = parentAlpha * layer.num("opacity", 1f).coerceIn(0f, 1f)
             val x = originX + layer.num("x")
@@ -141,7 +162,7 @@ object Renderer {
             path?.computeBounds(box, true)
             if (layer.type == "line") box.set(x, y, originX + layer.num("x2"), originY + layer.num("y2"))
 
-            if (layer.tap != null) {
+            if (layer.tap != null && taps.size < 24) {
                 val zone = RectF(box).apply { sort() }
                 taps += Zone(layer, toPixels(zone), scale)
             }
@@ -150,7 +171,15 @@ object Renderer {
             canvas.rotate(layer.num("rotate"), box.centerX(), box.centerY())
             val radius = layer.num("radius")
             when (layer.type) {
-                "group" -> layer.children.forEach { draw(it, x, y, alpha) }
+                "group" -> {
+                    val outer = values
+                    val times = layer.num("repeat", 1f).toInt().coerceIn(0, 100)
+                    for (n in 0 until times) {
+                        if ("repeat" in layer.numbers) values = outer + ("i" to n.toDouble())
+                        layer.children.forEach { draw(it, x, y, alpha) }
+                    }
+                    values = outer
+                }
                 "rect" -> shape(layer, box, alpha) { canvas.drawRoundRect(box, radius, radius, it) }
                 "circle" -> shape(layer, box, alpha) {
                     canvas.drawCircle(box.centerX(), box.centerY(), min(box.width(), box.height()) / 2, it)
@@ -178,7 +207,7 @@ object Renderer {
                 }
                 "text" -> text(layer, box, alpha)
                 "image" -> image(layer, box, radius, alpha)
-                "clock" -> clocks += Zone(layer, toPixels(box), scale)
+                "clock", "timer" -> if (still) live(layer, box, alpha) else clocks += Zone(layer, toPixels(box), scale)
             }
             canvas.restore()
         }
@@ -209,6 +238,7 @@ object Renderer {
             brush(paint, box, alpha).apply {
                 style = Brush.Style.STROKE
                 strokeWidth = layer.num("strokeWidth", 1f)
+                layer.dash?.let { pathEffect = android.graphics.DashPathEffect(it, 0f) }
                 strokeCap = if (layer.strings["cap"] == "round") Brush.Cap.ROUND else Brush.Cap.BUTT
                 shadow(layer, this)
             }
@@ -228,13 +258,21 @@ object Renderer {
             val value = layer.text.joinToString("") { part ->
                 when (part) {
                     is Placeholder -> data.names[part.name].orEmpty()
-                    is Expr -> format(part.eval(data.values))
+                    is Expr -> format(part.eval(values))
                     else -> part.toString()
                 }
             }
             val brush = brush(layer.fill ?: Paint("solid", 0f, intArrayOf(-1)), box, alpha)
             brush.textSize = layer.num("fontSize", 16f)
-            brush.typeface = typeface(layer.strings["font"], layer.num("weight", 400f).toInt())
+            brush.typeface = typeface(
+                layer.strings["font"], layer.num("weight", 400f).toInt(), layer.num("italic") != 0f,
+            )
+            brush.letterSpacing = layer.num("letterSpacing").coerceIn(-0.2f, 1f)
+            val lines = layer.num("maxLines", 1f).toInt().coerceIn(1, 20)
+            if (lines > 1) {
+                paragraph(layer, box, brush, value, lines)
+                return
+            }
             val x = when (layer.strings["align"]) {
                 "center" -> box.centerX().also { brush.textAlign = Brush.Align.CENTER }
                 "right" -> box.right.also { brush.textAlign = Brush.Align.RIGHT }
@@ -244,19 +282,56 @@ object Renderer {
             canvas.drawText(value, x, box.centerY() - (brush.ascent() + brush.descent()) / 2, brush)
         }
 
+        private fun paragraph(layer: Layer, box: RectF, brush: Brush, value: String, lines: Int) {
+            val paint = android.text.TextPaint(brush)
+            shadow(layer, paint)
+            val align = when (layer.strings["align"]) {
+                "center" -> android.text.Layout.Alignment.ALIGN_CENTER
+                "right" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
+                else -> android.text.Layout.Alignment.ALIGN_NORMAL
+            }
+            val width = box.width().toInt().coerceIn(1, 2000)
+            val text = android.text.StaticLayout.Builder.obtain(value, 0, value.length, paint, width)
+                .setAlignment(align)
+                .setMaxLines(lines)
+                .setEllipsize(android.text.TextUtils.TruncateAt.END)
+                .build()
+            canvas.save()
+            canvas.translate(box.left, box.centerY() - text.height / 2f)
+            text.draw(canvas)
+            canvas.restore()
+        }
+
+        private fun live(layer: Layer, box: RectF, alpha: Float) {
+            val text = if (layer.type == "clock") {
+                runCatching {
+                    android.text.format.DateFormat.format(layer.strings["format"] ?: "HH:mm", Date()).toString()
+                }.getOrDefault("--:--")
+            } else {
+                val left = kotlin.math.abs(layer.until - System.currentTimeMillis()) / 1000
+                "%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60)
+            }
+            val color = layer.strings["color"]?.let { Parser.color(it) } ?: -1
+            val brush = brush(Paint("solid", 0f, intArrayOf(color)), box, alpha)
+            brush.textSize = layer.num("fontSize", 32f)
+            brush.textAlign = Brush.Align.CENTER
+            canvas.drawText(text, box.centerX(), box.centerY() - (brush.ascent() + brush.descent()) / 2, brush)
+        }
+
         private fun format(n: Double): String =
             if (n == n.roundToLong().toDouble()) n.roundToLong().toString() else "%.1f".format(n)
 
-        private fun typeface(font: String?, weight: Int): Typeface {
+        private fun typeface(font: String?, weight: Int, italic: Boolean): Typeface {
             val base = when (font) {
                 "serif" -> Typeface.SERIF
                 "mono" -> Typeface.MONOSPACE
                 else -> Typeface.SANS_SERIF
             }
             return if (Build.VERSION.SDK_INT >= 28) {
-                Typeface.create(base, weight.coerceIn(100, 900), false)
+                Typeface.create(base, weight.coerceIn(100, 900), italic)
             } else {
-                Typeface.create(base, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
+                val bold = if (weight >= 600) Typeface.BOLD else Typeface.NORMAL
+                Typeface.create(base, if (italic) bold or Typeface.ITALIC else bold)
             }
         }
     }

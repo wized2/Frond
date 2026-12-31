@@ -1,7 +1,5 @@
 package com.endroid.frond
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
@@ -10,31 +8,47 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.textfield.TextInputLayout
+import com.google.android.material.R as M
 
-/** Three screens: saved widgets, paste code, preview. */
-class MainActivity : Activity() {
+/** Three screens: saved widgets and templates, paste code, preview. */
+class MainActivity : AppCompatActivity() {
     private enum class Screen { HOME, CREATE, PREVIEW }
 
     private var screen = Screen.HOME
     private var code = ""
     private var editing: String? = null
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private var input: EditText? = null
+    private var field: TextInputLayout? = null
+
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = goBack()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, back)
         widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (savedInstanceState != null) {
             screen = Screen.valueOf(savedInstanceState.getString("screen", Screen.HOME.name))
@@ -43,8 +57,32 @@ class MainActivity : Activity() {
         } else if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             code = Store.get(this, widgetId).orEmpty()
             screen = Screen.CREATE
+        } else {
+            receive(intent)
         }
         show(screen)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            code = Store.get(this, widgetId).orEmpty()
+            editing = null
+            screen = Screen.CREATE
+        } else {
+            receive(intent)
+        }
+        show(screen)
+    }
+
+    /** Code shared from another app goes straight to the preview. */
+    private fun receive(intent: Intent) {
+        if (intent.action != Intent.ACTION_SEND) return
+        code = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        editing = null
+        screen = Screen.PREVIEW
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -60,147 +98,230 @@ class MainActivity : Activity() {
         FrondWidgetProvider.updateAll(this)
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
+    private fun goBack() {
         keepInput()
-        when (screen) {
-            Screen.PREVIEW -> show(Screen.CREATE)
-            Screen.CREATE -> show(Screen.HOME)
-            Screen.HOME -> @Suppress("DEPRECATION") super.onBackPressed()
-        }
+        show(if (screen == Screen.PREVIEW) Screen.CREATE else Screen.HOME)
     }
 
     private fun keepInput() {
-        input?.let { code = it.text.toString() }
+        field?.editText?.let { code = it.text.toString() }
     }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun show(next: Screen) {
         screen = next
-        input = null
+        field = null
+        back.isEnabled = next != Screen.HOME
+
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(24))
+            setPadding(dp(16), dp(8), dp(16), dp(if (next == Screen.HOME) 96 else 24))
+        }
+        val bar = MaterialToolbar(this).apply {
+            title = getString(
+                when (next) {
+                    Screen.HOME -> R.string.app_name
+                    Screen.CREATE -> if (editing == null) R.string.new_widget else R.string.edit_widget
+                    Screen.PREVIEW -> R.string.preview
+                },
+            )
+            if (next != Screen.HOME) {
+                setNavigationIcon(R.drawable.ic_back)
+                navigationIcon?.setTint(themeColor(M.attr.colorOnSurface))
+                setNavigationContentDescription(R.string.back)
+                setNavigationOnClickListener { goBack() }
+            }
         }
         when (next) {
             Screen.HOME -> home(column)
             Screen.CREATE -> create(column)
             Screen.PREVIEW -> preview(column)
         }
-        setContentView(
-            ScrollView(this).apply {
-                fitsSystemWindows = true
-                background = DotGrid(context)
-                addView(column)
-            },
-        )
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar)
+            addView(ScrollView(context).apply { addView(column) }, ViewGroup.LayoutParams.MATCH_PARENT, 0)
+            (getChildAt(1).layoutParams as LinearLayout.LayoutParams).weight = 1f
+        }
+        val root = FrameLayout(this).apply {
+            fitsSystemWindows = true
+            addView(page)
+        }
+        if (next == Screen.HOME) {
+            val fab = ExtendedFloatingActionButton(this).apply {
+                setText(R.string.new_widget)
+                setIconResource(R.drawable.ic_add)
+                setOnClickListener { open("", null, Screen.CREATE) }
+            }
+            val params = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END,
+            )
+            params.setMargins(dp(16), dp(16), dp(16), dp(16))
+            root.addView(fab, params)
+        }
+        setContentView(root)
     }
 
-    private fun title(column: LinearLayout, text: Int) =
-        column.addSpaced(label(getString(text), 30f, bold = true), 8)
+    private fun open(next: String, id: String?, to: Screen) {
+        code = next
+        editing = id
+        show(to)
+    }
+
+    private fun themeColor(attr: Int): Int {
+        val value = android.util.TypedValue()
+        theme.resolveAttribute(attr, value, true)
+        return value.data
+    }
+
+    private fun LinearLayout.add(view: View, top: Int = 12) {
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.topMargin = dp(top)
+        addView(view, params)
+    }
+
+    private fun text(value: CharSequence, appearance: Int) = TextView(this).apply {
+        setTextAppearance(appearance)
+        text = value
+    }
+
+    private fun card(vararg children: View) = MaterialCardView(this).apply {
+        radius = dp(24).toFloat()
+        strokeWidth = 0
+        setCardBackgroundColor(themeColor(M.attr.colorSurfaceContainer))
+        val inner = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(16))
+        }
+        children.forEach { inner.add(it) }
+        addView(inner)
+    }
+
+    private fun button(layout: Int, label: Int, icon: Int, action: () -> Unit): MaterialButton {
+        val button = layoutInflater.inflate(layout, null) as MaterialButton
+        button.setText(label)
+        button.setIconResource(icon)
+        button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+        button.setOnClickListener { action() }
+        return button
+    }
 
     private fun home(column: LinearLayout) {
-        column.addSpaced(label(getString(R.string.app_name), 22f, R.color.accent, true), 0)
-        title(column, R.string.your_widgets)
         val saved = Library.all(this)
+        column.add(text(getString(R.string.your_widgets), M.style.TextAppearance_Material3_TitleMedium), 0)
         if (saved.isEmpty()) {
-            column.addSpaced(label(getString(R.string.empty_widgets), 16f, R.color.hint), 24)
+            column.add(card(text(getString(R.string.empty_widgets), M.style.TextAppearance_Material3_BodyLarge)))
         }
-        val gap = dp(14)
-        val cell = (resources.displayMetrics.widthPixels - dp(40) - gap) / 2
-        saved.chunked(2).forEach { pair ->
+        grid(column, saved.map { it.first to it.second })
+        column.add(text(getString(R.string.templates), M.style.TextAppearance_Material3_TitleMedium), 24)
+        grid(column, Templates.all.map { null to it })
+    }
+
+    private fun grid(column: LinearLayout, items: List<Pair<String?, String>>) {
+        val gap = dp(12)
+        val cell = (resources.displayMetrics.widthPixels - dp(32) - gap) / 2
+        items.chunked(2).forEach { pair ->
             val row = LinearLayout(this)
             pair.forEachIndexed { n, (id, saved) ->
                 val params = LinearLayout.LayoutParams(cell, ViewGroup.LayoutParams.WRAP_CONTENT)
                 if (n > 0) params.leftMargin = gap
                 row.addView(tile(id, saved, cell), params)
             }
-            column.addSpaced(row)
+            column.add(row)
         }
-        column.addSpaced(
-            pill(R.string.new_widget, true) {
-                code = ""
-                editing = null
-                show(Screen.CREATE)
-            },
-            28,
-        )
     }
 
-    private fun tile(id: String, saved: String, size: Int) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        val art = ImageView(context).apply {
-            background = rounded(R.color.surface)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
+    /** A widget in the grid. Templates have no id. */
+    private fun tile(id: String?, saved: String, size: Int): View {
+        val art = ImageView(this)
         var name = getString(R.string.broken_widget)
         try {
-            val widget = Parser.parse(saved)
+            val widget = Parser.parse(saved, Theme.colors(this))
             name = widget.name
-            art.setImageBitmap(Renderer.render(widget, Data.now(context), size, size, images()).bitmap)
+            art.setImageBitmap(Renderer.render(widget, Data.now(this), size, size, images(), true).bitmap)
         } catch (e: FrondError) {
             // Still listed, so it can be opened, fixed or deleted.
         }
-        addView(art, size, size)
-        addSpaced(label(name, 14f, R.color.hint), 6)
-        setOnClickListener {
-            code = saved
-            editing = id
-            show(Screen.PREVIEW)
+        val inner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            addView(art, size - dp(20), size - dp(20))
+            add(text(name, M.style.TextAppearance_Material3_LabelLarge).apply { maxLines = 1 }, 8)
         }
-        setOnLongClickListener {
-            confirmDelete(getString(R.string.delete_widget, name)) {
-                Library.remove(context, id)
-                show(Screen.HOME)
+        return MaterialCardView(this).apply {
+            radius = dp(24).toFloat()
+            strokeWidth = 0
+            setCardBackgroundColor(themeColor(M.attr.colorSurfaceContainer))
+            addView(inner)
+            setOnClickListener { open(saved, id, Screen.PREVIEW) }
+            if (id != null) {
+                setOnLongClickListener {
+                    actions(id, saved, name)
+                    true
+                }
             }
-            true
         }
     }
 
-    private fun confirmDelete(message: String, delete: () -> Unit) {
-        AlertDialog.Builder(this)
-            .setMessage(message)
+    private fun actions(id: String, saved: String, name: String) {
+        val choices = arrayOf(getString(R.string.duplicate), getString(R.string.share), getString(R.string.delete))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(name)
+            .setItems(choices) { _, which ->
+                when (which) {
+                    0 -> open(saved, null, Screen.CREATE)
+                    1 -> share(saved)
+                    else -> confirmDelete(name) {
+                        Library.remove(this, id)
+                        show(Screen.HOME)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun confirmDelete(name: String, delete: () -> Unit) {
+        MaterialAlertDialogBuilder(this)
+            .setIcon(R.drawable.ic_delete)
+            .setMessage(getString(R.string.delete_widget, name))
             .setPositiveButton(R.string.delete) { _, _ -> delete() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
+    private fun share(value: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, value)
+        startActivity(Intent.createChooser(send, getString(R.string.share)))
+    }
+
     private fun create(column: LinearLayout) {
-        column.addSpaced(back(R.string.back, Screen.HOME), 0)
-        title(column, if (editing == null) R.string.new_widget else R.string.edit_widget)
-        column.addSpaced(
+        column.add(
             card(
-                label(getString(R.string.step_copy), bold = true),
-                pill(R.string.copy_prompt) { copy(getString(R.string.prompt_url)) },
-                pill(R.string.copy_full_prompt) { copy(fullPrompt()) },
-                label(getString(R.string.step_describe), 14f, R.color.hint),
+                text(getString(R.string.step_copy), M.style.TextAppearance_Material3_TitleMedium),
+                button(R.layout.button_tonal, R.string.copy_prompt, R.drawable.ic_copy) {
+                    copy(getString(R.string.prompt_url))
+                },
+                button(R.layout.button_text, R.string.copy_full_prompt, R.drawable.ic_copy) { copy(fullPrompt()) },
+                text(getString(R.string.step_describe), M.style.TextAppearance_Material3_BodyMedium),
             ),
+            0,
         )
-        val field = EditText(this).apply {
-            setHint(R.string.paste_hint)
-            setText(code)
-            setTextColor(getColor(R.color.text))
-            setHintTextColor(getColor(R.color.hint))
-            background = rounded(R.color.background, 10)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            gravity = Gravity.TOP
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            minLines = 8
-            maxLines = 14
-            textSize = 13f
-            typeface = Typeface.MONOSPACE
-        }
-        input = field
-        column.addSpaced(card(label(getString(R.string.step_paste), bold = true), field))
+        val input = layoutInflater.inflate(R.layout.field_code, column, false) as TextInputLayout
+        input.editText?.setText(code)
+        field = input
+        column.add(input, 16)
 
         val names = Images.names(this)
-        val pictures = mutableListOf<TextView>(label(getString(R.string.images), bold = true))
+        val pictures = mutableListOf<View>(
+            text(getString(R.string.images), M.style.TextAppearance_Material3_TitleMedium),
+        )
         names.forEach { name ->
-            pictures += label(name, 15f, R.color.accent).apply {
-                setPadding(0, dp(8), 0, dp(8))
-                setOnClickListener { copy(name) }
+            pictures += button(R.layout.button_text, R.string.images, R.drawable.ic_image) { copy(name) }.apply {
+                text = name
                 setOnLongClickListener {
-                    confirmDelete(getString(R.string.delete_widget, name)) {
+                    confirmDelete(name) {
                         keepInput()
                         Images.remove(context, name)
                         FrondWidgetProvider.updateAll(context)
@@ -210,12 +331,14 @@ class MainActivity : Activity() {
                 }
             }
         }
-        if (names.isNotEmpty()) pictures += label(getString(R.string.images_hint), 13f, R.color.hint)
-        pictures += pill(R.string.add_image) { pickImage() }
-        column.addSpaced(card(*pictures.toTypedArray()))
+        if (names.isNotEmpty()) {
+            pictures += text(getString(R.string.images_hint), M.style.TextAppearance_Material3_BodySmall)
+        }
+        pictures += button(R.layout.button_tonal, R.string.add_image, R.drawable.ic_add) { pickImage() }
+        column.add(card(*pictures.toTypedArray()), 16)
 
-        column.addSpaced(
-            pill(R.string.preview, true) {
+        column.add(
+            button(R.layout.button_filled, R.string.preview, R.drawable.ic_eye) {
                 keepInput()
                 show(Screen.PREVIEW)
             },
@@ -224,52 +347,46 @@ class MainActivity : Activity() {
     }
 
     private fun preview(column: LinearLayout) {
-        column.addSpaced(back(R.string.edit_code, Screen.CREATE), 0)
-        title(column, R.string.preview)
-        val rendered = try {
-            val widget = Parser.parse(code)
-            val width = (resources.displayMetrics.widthPixels - dp(72)).coerceIn(1, 900)
-            widget to Renderer.render(
-                widget, Data.now(this), width, width * widget.rows / widget.cols, images(),
-            )
+        val art = ImageView(this).apply { adjustViewBounds = true }
+        val name: String
+        try {
+            val widget = Parser.parse(code, Theme.colors(this))
+            val width = (resources.displayMetrics.widthPixels - dp(64)).coerceIn(1, 900)
+            val height = width * widget.rows / widget.cols
+            art.setImageBitmap(Renderer.render(widget, Data.now(this), width, height, images(), true).bitmap)
+            name = widget.name
+            art.contentDescription = name
         } catch (e: FrondError) {
             val message = e.message.orEmpty()
-            column.addSpaced(card(label(message, 15f, R.color.error).apply { setTextIsSelectable(true) }))
-            column.addSpaced(pill(R.string.copy_error, true) { copy(message) }, 24)
+            column.add(
+                card(
+                    text(message, M.style.TextAppearance_Material3_BodyLarge).apply {
+                        setTextColor(themeColor(androidx.appcompat.R.attr.colorError))
+                        setTextIsSelectable(true)
+                    },
+                ),
+                0,
+            )
+            column.add(button(R.layout.button_filled, R.string.copy_error, R.drawable.ic_copy) { copy(message) }, 24)
             return
         }
-        val (widget, result) = rendered
-        val art = ImageView(this).apply {
-            adjustViewBounds = true
-            setImageBitmap(result.bitmap)
-            contentDescription = widget.name
-        }
-        column.addSpaced(card(art, label(widget.name, 14f, R.color.hint)))
-        if (result.clocks.isNotEmpty()) {
-            column.addSpaced(label(getString(R.string.clock_note), 13f, R.color.hint))
-        }
-        val placed = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID &&
-            widgetId in FrondWidgetProvider.ids(this)
-        column.addSpaced(pill(if (placed) R.string.apply_widget else R.string.add_widget, true) { addWidget() }, 28)
-        column.addSpaced(
-            pill(R.string.save) {
+        column.add(card(art, text(name, M.style.TextAppearance_Material3_LabelLarge)), 0)
+
+        val placed = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && widgetId in FrondWidgetProvider.ids(this)
+        val label = if (placed) R.string.apply_widget else R.string.add_widget
+        column.add(button(R.layout.button_filled, label, R.drawable.ic_add) { addWidget() }, 24)
+        column.add(
+            button(R.layout.button_tonal, R.string.save, R.drawable.ic_save) {
                 editing = Library.save(this, editing, code)
                 toast(R.string.saved)
                 show(Screen.HOME)
             },
+            8,
         )
+        column.add(button(R.layout.button_text, R.string.share, R.drawable.ic_share) { share(code) }, 8)
     }
 
-    private fun images(): (String) -> android.graphics.Bitmap? = { Images.load(this, it) }
-
-    private fun back(text: Int, to: Screen) = label(getString(text), 16f, R.color.accent).apply {
-        minHeight = dp(44)
-        gravity = Gravity.CENTER_VERTICAL
-        setOnClickListener {
-            keepInput()
-            show(to)
-        }
-    }
+    private fun images(): (String) -> Bitmap? = { Images.load(this, it) }
 
     /** docs/PROMPT.md is packaged into the app, so it always matches this version's renderer. */
     private fun fullPrompt(): String {
@@ -284,11 +401,14 @@ class MainActivity : Activity() {
         val pick = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("image/*")
+        @Suppress("DEPRECATION")
         startActivityForResult(pick, PICK_IMAGE)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
         if (requestCode != PICK_IMAGE || resultCode != RESULT_OK || uri == null) return
         if (Images.add(this, uri) == null) toast(R.string.image_failed)
@@ -312,7 +432,7 @@ class MainActivity : Activity() {
             return
         }
         if (!manager.isRequestPinAppWidgetSupported) {
-            AlertDialog.Builder(this).setMessage(R.string.pin_unsupported)
+            MaterialAlertDialogBuilder(this).setMessage(R.string.pin_unsupported)
                 .setPositiveButton(android.R.string.ok, null).show()
             return
         }

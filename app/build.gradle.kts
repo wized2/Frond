@@ -11,8 +11,8 @@ android {
         applicationId = "com.endroid.frond"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // F-Droid / reproducible builds: no signed dependency blob in the APK signing block.
@@ -94,6 +94,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.android.material:material:1.12.0")
     testImplementation("junit:junit:4.13.2")
     // Android's org.json is a stub on the JVM.
     testImplementation("org.json:json:20240303")

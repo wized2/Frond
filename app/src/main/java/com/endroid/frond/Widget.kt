@@ -22,6 +22,8 @@ class Shadow(val blur: Float, val dx: Float, val dy: Float, val color: Int)
 class Tap(val action: String, val target: String)
 
 class Layer(
+    val dash: FloatArray?,
+    val until: Long,
     val type: String,
     val numbers: Map<String, Expr>,
     val strings: Map<String, String>,
@@ -38,17 +40,31 @@ object Parser {
     private const val MAX_BYTES = 64 * 1024
     private const val MAX_LAYERS = 200
     private const val MAX_DEPTH = 4
-    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock", "image")
-    private val LATER = setOf("svg", "web", "timer")
+    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock", "timer", "image")
+    private val LATER = setOf("svg", "web")
     private val NUMBERS = listOf(
         "x", "y", "w", "h", "x2", "y2", "start", "sweep", "strokeWidth", "fontSize", "weight",
-        "value", "radius", "opacity", "rotate", "visible",
+        "value", "radius", "opacity", "rotate", "visible", "repeat", "maxLines", "letterSpacing", "italic",
     )
-    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit")
+    private val NAMES = setOf("monthName", "dayName", "nextAlarm")
+    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit", "mode", "target")
 
-    fun parse(code: String): Widget {
-        // AIs often wrap the JSON in a code block; accept that.
-        val json = code.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    /** Theme color names usable instead of hex, with fallbacks for tests and old Android. */
+    val DEFAULT_THEME = mapOf(
+        "primary" to 0xFFB4C5FF, "onPrimary" to 0xFF1B2D60, "primaryContainer" to 0xFF334478,
+        "onPrimaryContainer" to 0xFFDBE1FF, "secondary" to 0xFFC1C5DD, "tertiary" to 0xFFE3BADA,
+        "surface" to 0xFF1B1B1F, "onSurface" to 0xFFE4E2E6, "muted" to 0xFFC6C6D0,
+    ).mapValues { it.value.toInt() }
+
+    private var theme = DEFAULT_THEME
+
+    @Synchronized
+    fun parse(code: String, colors: Map<String, Int> = DEFAULT_THEME): Widget {
+        theme = colors
+        // AIs often add a code fence or a sentence around the JSON.
+        val from = code.indexOf('{')
+        val to = code.lastIndexOf('}')
+        val json = if (from >= 0 && to > from) code.substring(from, to + 1) else code.trim()
         if (json.toByteArray().size > MAX_BYTES) throw FrondError("Code is larger than 64 KB.")
         val root = try {
             JSONObject(json)
@@ -97,7 +113,13 @@ object Parser {
     private fun layer(type: String, o: JSONObject, children: List<Layer>): Layer {
         val numbers = NUMBERS.filter { o.has(it) }.associateWith { number(it, o.get(it)) }
         if (type == "image" && o.optString("src").isEmpty()) throw FrondError("needs \"src\".")
+        val dash = o.optJSONArray("dash")?.let { a ->
+            if (a.length() !in 2..8 || a.length() % 2 != 0) throw FrondError("\"dash\" needs pairs of lengths.")
+            FloatArray(a.length()) { a.optDouble(it, 0.0).toFloat().coerceIn(0.5f, 1000f) }
+        }
         return Layer(
+            dash = dash,
+            until = if (type == "timer") date(o.optString("target")) else 0L,
             type = type,
             numbers = numbers,
             strings = STRINGS.filter { o.has(it) }.associateWith { o.optString(it) },
@@ -132,7 +154,7 @@ object Parser {
         for (m in Regex("\\{([^{}]*)\\}").findAll(text.take(500))) {
             parts += text.substring(last, m.range.first)
             val inner = m.groupValues[1].trim()
-            parts += if (inner == "monthName" || inner == "dayName") Placeholder(inner) else Expr.parse(inner)
+            parts += if (inner in NAMES) Placeholder(inner) else Expr.parse(inner)
             last = m.range.last + 1
         }
         parts += text.take(500).substring(last)
@@ -140,7 +162,7 @@ object Parser {
     }
 
     private fun tap(o: JSONObject): Tap = when (val action = o.optString("action")) {
-        "refresh" -> Tap(action, "")
+        "refresh", "open_alarms" -> Tap(action, "")
         "open_app" -> Tap(action, o.optString("package").ifEmpty { throw FrondError("open_app needs \"package\".") })
         "open_url" -> {
             val url = o.optString("url")
@@ -169,7 +191,19 @@ object Parser {
         else -> throw FrondError("a paint must be a color or a gradient.")
     }
 
-    fun color(s: String): Int {
+    private fun date(s: String): Long {
+        for (pattern in listOf("yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd")) {
+            val format = java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply { isLenient = false }
+            val time = runCatching { format.parse(s) }.getOrNull()
+            if (time != null) return time.time
+        }
+        throw FrondError("timer needs \"target\" like 2027-01-01 or 2027-01-01T18:30.")
+    }
+
+    fun color(s: String, colors: Map<String, Int> = theme): Int {
+        if (s.startsWith("@")) {
+            return colors[s.substring(1)] ?: throw FrondError("unknown theme color \"$s\".")
+        }
         val hex = s.removePrefix("#")
         val value = hex.toLongOrNull(16)
         if (!s.startsWith("#") || value == null || (hex.length != 6 && hex.length != 8)) {

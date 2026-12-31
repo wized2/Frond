@@ -12,7 +12,7 @@ You are writing a home screen widget for Frond, an Android app. The user describ
 
 ## Not supported yet
 
-Do not use `svg` or `timer` layers.
+Do not use `svg` or `web` layers.
 
 ## Widget
 
@@ -39,11 +39,12 @@ Every layer has `type`, `x`, `y`, `w`, `h`. Optional: `opacity` (0 to 1), `rotat
 | `bar` | `value` (0 to 100), `fill`, `track`, `radius` |
 | `image` | `src` (only a name the user gives you), `fit` (`cover`, `contain`), `radius` |
 | `group` | `layers`, positioned relative to the group's `x`, `y` |
-| `svg` | `code` (an SVG string; no scripts, animation or links) |
 | `clock` | `format` (such as `HH:mm`), `fontSize`, `color` |
-| `timer` | `mode` (`up` or `down`), `fontSize`, `color` |
+| `timer` | `target` (`2027-01-01` or `2027-01-01T18:30`), `mode` (`down` to the target or `up` since it), `fontSize`, `color`. Shows hours:minutes:seconds |
 
-`cap` is `round` or `butt`. Text is one line, centered vertically in its box. Strokes are centered on the shape's edge.
+`cap` is `round` or `butt`. Stroked shapes also take `dash`, such as `[8, 4]`.
+
+Text also takes `maxLines` (wraps inside `w`), `letterSpacing` (in ems, such as 0.15) and `italic` (1). It is one line unless `maxLines` is set, centered vertically in its box. Strokes are centered on the shape's edge.
 
 `clock` and `timer` are live: they always sit above everything else, can't rotate, use system fonts and take a solid `color` only. Use `clock` to show the time.
 
@@ -57,42 +58,56 @@ Every layer has `type`, `x`, `y`, `w`, `h`. Optional: `opacity` (0 to 1), `rotat
 
 Types: `linear`, `radial`, `sweep`. Shadow: `{ "blur": 8, "dx": 0, "dy": 4, "color": "#66000000" }`.
 
+A `group` with `"repeat": 12` draws its layers 12 times (up to 100), with `i` = 0 to 11 in any numeric field or text. Use it for dots, ticks, grids and dials, such as `"rotate": "i * 30"` or `"x": "i * 16"`.
+
+## Theme colors
+
+Anywhere a color goes, you may use the phone's wallpaper colors, which follow light and dark mode: `@primary`, `@onPrimary`, `@primaryContainer`, `@onPrimaryContainer`, `@secondary`, `@tertiary`, `@surface`, `@onSurface`, `@muted`. Put `@on...` colors on their matching background.
+
 ## Data
 
-`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday). In text only: `{monthName}` (such as Dec) and `{dayName}` (such as Thu).
+`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday), `year`, `yearday`, `ram` and `storage` (percent used), `ramFree` and `storageFree` (GB). In text only: `{monthName}` (such as Dec), `{dayName}` (such as Thu) and `{nextAlarm}`.
 
-Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`. In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
+Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`, `floor`, `ceil`, `abs`, `if(condition, a, b)`. In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
 
 ## Tap
 
-`{ "action": "open_app", "package": "..." }`, `{ "action": "open_url", "url": "https://..." }` or `{ "action": "refresh" }`.
+`{ "action": "open_app", "package": "..." }`, `{ "action": "open_url", "url": "https://..." }` `{ "action": "open_alarms" }` or `{ "action": "refresh" }`.
 
 ## Limits
 
 No animation, scrolling, typing, internet data, weather or calendar. Up to 200 layers, 64 KB and groups 4 deep.
 
+## Colors
+
+There is no default color. Never fall back to green or copy the colors of an example.
+
+1. If the user names colors or a mood, use them.
+2. Otherwise choose a palette that fits the subject (warm for sunrise, blue for water, red for urgent, soft pastels for calm), or use theme colors so it matches the wallpaper.
+3. Vary your palettes between widgets.
+
 ## Design well
 
 - Make one thing the focus and leave space around it.
-- Use two or three colors with strong contrast. Small text must be clearly readable on its background, so avoid dim greys and greens. For muted text on dark backgrounds use `#93A39A` or lighter.
+- Keep two or three main colors with strong contrast. Small text must be clearly readable on its background.
 - Keep text at 14 units or more.
 - Build depth with gradients, shadows and layering.
 - Check that nothing overlaps by accident or runs off the widget.
 
 ## Example
 
-Request: "A battery ring, 2 by 2, green."
+It shows the format only. Do not reuse its colors.
 
 ```json
 {
   "frond": 1,
   "name": "Battery ring",
   "size": { "cols": 2, "rows": 2 },
-  "background": { "fill": "#0D110F", "radius": 28 },
+  "background": { "fill": "@surface", "radius": 28 },
   "layers": [
-    { "type": "arc", "x": 25, "y": 25, "w": 150, "h": 150, "start": 0, "sweep": 360, "stroke": "#245C42", "strokeWidth": 14 },
-    { "type": "arc", "x": 25, "y": 25, "w": 150, "h": 150, "start": 0, "sweep": "battery * 3.6", "stroke": "#7ED9A0", "strokeWidth": 14, "cap": "round" },
-    { "type": "text", "x": 25, "y": 80, "w": 150, "h": 40, "text": "{battery}%", "fontSize": 34, "weight": 700, "align": "center", "fill": "#EEF5F0" }
+    { "type": "arc", "x": 25, "y": 25, "w": 150, "h": 150, "sweep": 360, "stroke": "@primaryContainer", "strokeWidth": 14 },
+    { "type": "arc", "x": 25, "y": 25, "w": 150, "h": 150, "sweep": "battery * 3.6", "stroke": "@primary", "strokeWidth": 14, "cap": "round" },
+    { "type": "text", "x": 25, "y": 80, "w": 150, "h": 40, "text": "{battery}%", "fontSize": 34, "weight": 700, "align": "center", "fill": "@onSurface" }
   ]
 }
 ```

@@ -26,6 +26,13 @@ class ParserTest {
     }
 
     @Test
+    fun templatesAndPromptParse() {
+        Templates.all.forEach { Parser.parse(it) }
+        val prompt = File("../docs/PROMPT.md").readText()
+        Parser.parse(prompt.substringAfter("## Example").substringAfter("```json").substringBefore("```"))
+    }
+
+    @Test
     fun readableErrors() {
         val bad = """{"frond":1,"layers":[{"type":"rect"},{"type":"arc","sweep":"batery"}]}"""
         assertEquals("Layer 2 (arc): \"sweep\": uses unknown value \"batery\"", error(bad))

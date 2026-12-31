@@ -9,7 +9,10 @@ fun interface Expr {
     fun eval(data: Map<String, Double>): Double
 
     companion object {
-        val VALUES = setOf("battery", "charging", "hour", "minute", "day", "month", "weekday")
+        val VALUES = setOf(
+            "battery", "charging", "hour", "minute", "day", "month", "weekday",
+            "year", "yearday", "ram", "ramFree", "storage", "storageFree", "i",
+        )
 
         fun parse(source: String): Expr = ExprParser(source).parse()
     }
@@ -119,6 +122,19 @@ private class ExprParser(private val s: String) {
         val name = s.substring(start, i)
         return when (name) {
             "" -> throw FrondError("incomplete expression \"$s\"")
+            "floor", "ceil", "abs" -> {
+                val a = args(1)[0]
+                val f: (Double) -> Double = when (name) {
+                    "floor" -> { v -> kotlin.math.floor(v) }
+                    "ceil" -> { v -> kotlin.math.ceil(v) }
+                    else -> { v -> kotlin.math.abs(v) }
+                }
+                Expr { f(a.eval(it)) }
+            }
+            "if" -> {
+                val (c, a, b) = args(3)
+                Expr { if (c.eval(it) != 0.0) a.eval(it) else b.eval(it) }
+            }
             "round" -> {
                 val a = args(1)[0]
                 Expr { a.eval(it).roundToLong().toDouble() }

@@ -62,13 +62,19 @@ Gradient `type` is `linear`, `radial` or `sweep`. Shapes also take `strokeWidth`
 | `image` | `src` (name of an image the user added in Frond), `fit`, `radius` |
 | `group` | `layers`, positioned relative to the group |
 
+A `group` with `repeat` (up to 100) draws its layers that many times with `i` counting from 0. Stroked shapes take `dash`; text takes `maxLines`, `letterSpacing` and `italic`.
+
+Colors may also be wallpaper theme names: `@primary`, `@onPrimary`, `@primaryContainer`, `@onPrimaryContainer`, `@secondary`, `@tertiary`, `@surface`, `@onSurface`, `@muted`.
+
+More values: `year`, `yearday`, `ram`, `storage`, `ramFree`, `storageFree`, `{nextAlarm}`. More functions: `floor`, `ceil`, `abs`, `if`. More actions: `open_alarms`.
+
 ## Native live layers
 
 ```json
 { "type": "clock", "x": 20, "y": 70, "w": 160, "h": 60, "format": "HH:mm", "fontSize": 44, "color": "#EEF5F0" }
 ```
 
-`timer` counts up or down (`"mode": "up"` or `"down"`). Live layers always sit above the art, can't be rotated and use system fonts.
+`timer` counts up or down (`"mode": "up"` or `"down"`) from or to `target` (`"2027-01-01"` or `"2027-01-01T18:30"`). Live layers always sit above the art, can't be rotated and use system fonts.
 
 ## SVG layer
 

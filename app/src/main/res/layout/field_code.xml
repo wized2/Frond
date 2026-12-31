@@ -1,0 +1,9 @@
+<com.google.android.material.textfield.TextInputLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/paste_hint">
+    <com.google.android.material.textfield.TextInputEditText
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:gravity="top" android:textSize="13sp"
+        android:inputType="textMultiLine|textNoSuggestions" android:minLines="8" android:maxLines="14" />
+</com.google.android.material.textfield.TextInputLayout>

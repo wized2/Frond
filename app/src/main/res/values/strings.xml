@@ -31,4 +31,7 @@
     <string name="apply_widget">Apply to this widget</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
+    <string name="templates">Start from a template</string>
+    <string name="share">Share code</string>
+    <string name="duplicate">Duplicate</string>
 </resources>
