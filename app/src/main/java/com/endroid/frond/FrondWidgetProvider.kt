@@ -106,7 +106,7 @@ class FrondWidgetProvider : AppWidgetProvider() {
             // Portrait size is min width x max height.
             val w = px(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widget.cols * 80).toFloat())
             val h = px(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, widget.rows * 80).toFloat())
-            val rendered = Renderer.render(widget, Data.now(context), w, h) { Images.load(context, it) }
+            val rendered = Renderer.render(widget, Data.now(context), w, h, { Images.load(context, it) })
             // Zones are in bitmap pixels; stretch them if the bitmap was capped.
             val stretch = w.coerceAtLeast(1).toFloat() / rendered.bitmap.width
 
