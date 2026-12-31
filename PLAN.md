@@ -47,7 +47,7 @@ Google announced Create My Widget in May 2026, which makes widgets from plain-la
 - [x] Widget format spec, version 1 (draft)
 - [x] AI prompt file (`docs/PROMPT.md`)
 - [ ] Test the prompt with several AIs and collect example widgets
-- [ ] Public hosting for the prompt link
+- [x] Public hosting for the prompt link (get-frond.vercel.app/prompt, redeploy after editing the prompt)
 
 ### 2. Core app
 - [x] Kotlin project setup

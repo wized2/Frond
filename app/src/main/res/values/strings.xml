@@ -2,7 +2,7 @@
     <string name="app_name">Frond</string>
     <string name="widget_empty">Tap to add widget code.</string>
     <string name="copy_prompt">Copy prompt</string>
-    <string name="prompt_url" translatable="false">https://raw.githubusercontent.com/wized2/frond/beta/docs/PROMPT.md</string>
+    <string name="prompt_url" translatable="false">https://get-frond.vercel.app/prompt</string>
     <string name="copied">Copied</string>
     <string name="paste_hint">Paste widget code here</string>
     <string name="preview">Preview</string>
