@@ -18,7 +18,7 @@ You are writing a home screen widget for Frond, an Android app. The user describ
   "layers": [ ... ] }
 ```
 
-One grid cell is 100 units, so 2 × 2 is 200 × 200 and 4 × 2 is 400 × 200. The origin is the top left. Later layers draw on top. Keep content at least 12 units from the edges.
+One grid cell is 100 units, so 2 × 2 is 200 × 200 and 4 × 2 is 400 × 200. The origin is the top left. Later layers draw on top. Keep content at least 12 units from the edges of the widget and of any card behind it. A stroke extends half its width beyond the shape, so count that.
 
 ## Layers
 
@@ -55,7 +55,7 @@ Types: `linear`, `radial`, `sweep`. Shadow: `{ "blur": 8, "dx": 0, "dy": 4, "col
 
 ## Data
 
-`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday).
+`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday). In text only: `{monthName}` (such as Dec) and `{dayName}` (such as Thu).
 
 Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`. In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
 
@@ -70,7 +70,7 @@ No animation, scrolling, typing, internet data, weather or calendar. Up to 200 l
 ## Design well
 
 - Make one thing the focus and leave space around it.
-- Use two or three colors with strong contrast. Small text must be clearly readable on its background, so avoid dim greys and greens.
+- Use two or three colors with strong contrast. Small text must be clearly readable on its background, so avoid dim greys and greens. For muted text on dark backgrounds use `#93A39A` or lighter.
 - Keep text at 14 units or more.
 - Build depth with gradients, shadows and layering.
 - Check that nothing overlaps by accident or runs off the widget.
