@@ -28,9 +28,9 @@ Every layer has `type`, `x`, `y`, `w`, `h`. Optional: `opacity` (0 to 1), `rotat
 |---|---|
 | `rect` | `fill`, `stroke`, `strokeWidth`, `radius`, `shadow` |
 | `circle` | `fill`, `stroke`, `strokeWidth`, `shadow` |
-| `arc` | `start`, `sweep` (degrees, 0 is the top, clockwise), `stroke`, `strokeWidth`, `cap` |
-| `line` | `x`, `y` to `x2`, `y2`; `stroke`, `strokeWidth`, `cap` (no `w` or `h`) |
-| `path` | `d` (SVG path data in widget units; no `w` or `h` needed), `fill`, `stroke`, `strokeWidth` |
+| `arc` | `start`, `sweep` (degrees, 0 is the top, clockwise), `stroke`, `strokeWidth`, `cap`, `shadow` |
+| `line` | `x`, `y` to `x2`, `y2`; `stroke`, `strokeWidth`, `cap`, `shadow` (no `w` or `h`) |
+| `path` | `d` (SVG path data in widget units; no `w` or `h` needed), `fill`, `stroke`, `strokeWidth`, `shadow` |
 | `text` | `text`, `fontSize`, `font` (`sans`, `serif`, `mono`), `weight` (100 to 900), `align` (`left`, `center`, `right`), `fill` |
 | `bar` | `value` (0 to 100), `fill`, `track`, `radius` |
 | `image` | `src` (only a name the user gives you), `fit` (`cover`, `contain`), `radius` |
@@ -57,7 +57,7 @@ Types: `linear`, `radial`, `sweep`. Shadow: `{ "blur": 8, "dx": 0, "dy": 4, "col
 
 `battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday).
 
-Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`. In text, use braces around one value: `"{battery}%"`.
+Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`. In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
 
 ## Tap
 
@@ -70,7 +70,7 @@ No animation, scrolling, typing, internet data, weather or calendar. Up to 200 l
 ## Design well
 
 - Make one thing the focus and leave space around it.
-- Use two or three colors with strong contrast.
+- Use two or three colors with strong contrast. Small text must be clearly readable on its background, so avoid dim greys and greens.
 - Keep text at 14 units or more.
 - Build depth with gradients, shadows and layering.
 - Check that nothing overlaps by accident or runs off the widget.
