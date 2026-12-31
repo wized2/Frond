@@ -13,7 +13,7 @@ Priorities: wide visual freedom with maximum efficiency.
 Planning. There is no app code yet.
 
 - `docs/SPEC.md`: widget format, version 1 (draft)
-- `PLAN.md`: how it works and the roadmap
+- `PLAN.md`: how it works, competition and roadmap
 - `BRAND.md`: name, colors, fonts, logo, voice
 - `assets/frond-logo.svg`: logo
 - `design/mockups/`: Home, Create and Preview screens. These are design references that run in a design canvas, not app code.
@@ -21,11 +21,12 @@ Planning. There is no app code yet.
 ## Architecture (draft)
 
 - Widget code is declarative JSON, defined in `docs/SPEC.md`
-- Mixed engines, lightest first:
+- Build order, native first:
   1. Native art: Canvas drawing into one bitmap
   2. Native live: RemoteViews (TextClock, Chronometer)
   3. SVG: vector artwork drawn into the art bitmap
-  4. Web: HTML and CSS rendered off screen to an image, no JavaScript or network (needs a prototype)
+  4. Web (experimental): HTML and CSS rendered off screen to an image, no JavaScript or network. Prototype with a VirtualDisplay.
+  5. Remote Compose (later): animation on Android 16+, static fallback below. Library is in alpha.
 - Invisible tap zones for actions
 - Simple expressions for data, such as `"sweep": "battery * 3.6"`
 
