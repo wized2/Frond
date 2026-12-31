@@ -12,7 +12,7 @@ You are writing a home screen widget for Frond, an Android app. The user describ
 
 ## Not supported yet
 
-Do not use `image`, `svg` or `timer` layers.
+Do not use `svg` or `timer` layers.
 
 ## Widget
 

@@ -38,13 +38,13 @@ object Parser {
     private const val MAX_BYTES = 64 * 1024
     private const val MAX_LAYERS = 200
     private const val MAX_DEPTH = 4
-    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock")
-    private val LATER = setOf("image", "svg", "web", "timer")
+    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock", "image")
+    private val LATER = setOf("svg", "web", "timer")
     private val NUMBERS = listOf(
         "x", "y", "w", "h", "x2", "y2", "start", "sweep", "strokeWidth", "fontSize", "weight",
         "value", "radius", "opacity", "rotate", "visible",
     )
-    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color")
+    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit")
 
     fun parse(code: String): Widget {
         // AIs often wrap the JSON in a code block; accept that.
@@ -96,6 +96,7 @@ object Parser {
 
     private fun layer(type: String, o: JSONObject, children: List<Layer>): Layer {
         val numbers = NUMBERS.filter { o.has(it) }.associateWith { number(it, o.get(it)) }
+        if (type == "image" && o.optString("src").isEmpty()) throw FrondError("needs \"src\".")
         return Layer(
             type = type,
             numbers = numbers,

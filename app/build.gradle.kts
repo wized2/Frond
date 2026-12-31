@@ -57,6 +57,9 @@ android {
         }
     }
 
+    // Packages docs/PROMPT.md for "Copy full prompt".
+    sourceSets["main"].assets.srcDir("../docs")
+
     buildTypes {
         debug {
             isMinifyEnabled = false

@@ -52,7 +52,7 @@ Google announced Create My Widget in May 2026, which makes widgets from plain-la
 ### 2. Core app
 - [x] Kotlin project setup
 - [x] Code parser with clear errors
-- [ ] Native renderer: text, shapes and bars done; images to do
+- [x] Native renderer: text, shapes, images and bars
 - [x] Time and battery data
 - [x] Preview and add to home screen
 - [x] Tap actions
@@ -64,7 +64,7 @@ Google announced Create My Widget in May 2026, which makes widgets from plain-la
 - [ ] Prototype Remote Compose for Android 16+ animation
 
 ### 4. Polish
-- [ ] Saved widget gallery, edit and delete
+- [x] Saved widget gallery, edit and delete
 - [ ] Sizes and resizing
 - [ ] RAM, storage and network data
 - [ ] Custom fonts

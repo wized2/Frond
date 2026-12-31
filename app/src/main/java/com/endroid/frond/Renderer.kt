@@ -59,7 +59,9 @@ object Renderer {
     /** Keeps a widget's bitmap well under the RemoteViews memory limit (4 bytes per pixel). */
     const val MAX_PIXELS = 1_000_000
 
-    fun render(widget: Widget, data: Data, width: Int, height: Int): Rendered {
+    fun render(
+        widget: Widget, data: Data, width: Int, height: Int, images: (String) -> Bitmap?,
+    ): Rendered {
         var w = width.coerceAtLeast(1)
         var h = height.coerceAtLeast(1)
         if (w.toLong() * h > MAX_PIXELS) {
@@ -79,7 +81,7 @@ object Renderer {
         val top = (h - widget.rows * 100 * scale) / 2
         canvas.translate(left, top)
         canvas.scale(scale, scale)
-        val drawing = Drawing(canvas, data, scale, left, top)
+        val drawing = Drawing(canvas, data, scale, left, top, images)
         widget.layers.forEach { drawing.draw(it, 0f, 0f, 1f) }
         return Rendered(bitmap, drawing.taps, drawing.clocks)
     }
@@ -116,7 +118,9 @@ object Renderer {
         val scale: Float,
         val left: Float,
         val top: Float,
+        val images: (String) -> Bitmap?,
     ) {
+        private val loaded = mutableMapOf<String, Bitmap?>()
         val taps = mutableListOf<Zone>()
         val clocks = mutableListOf<Zone>()
 
@@ -173,8 +177,27 @@ object Renderer {
                     }
                 }
                 "text" -> text(layer, box, alpha)
+                "image" -> image(layer, box, radius, alpha)
                 "clock" -> clocks += Zone(layer, toPixels(box), scale)
             }
+            canvas.restore()
+        }
+
+        private fun image(layer: Layer, box: RectF, radius: Float, alpha: Float) {
+            val name = layer.strings["src"].orEmpty()
+            val picture = loaded.getOrPut(name) { images(name) }
+                ?: throw FrondError("Image \"$name\" is not added in Frond.")
+            val sx = box.width() / picture.width
+            val sy = box.height() / picture.height
+            val s = if (layer.strings["fit"] == "contain") min(sx, sy) else maxOf(sx, sy)
+            val target = RectF(0f, 0f, picture.width * s, picture.height * s).apply {
+                offset(box.centerX() - width() / 2, box.centerY() - height() / 2)
+            }
+            canvas.save()
+            canvas.clipPath(Path().apply { addRoundRect(box, radius, radius, Path.Direction.CW) })
+            val brush = Brush(Brush.ANTI_ALIAS_FLAG or Brush.FILTER_BITMAP_FLAG)
+            brush.alpha = (255 * alpha).toInt()
+            canvas.drawBitmap(picture, null, target, brush)
             canvas.restore()
         }
 

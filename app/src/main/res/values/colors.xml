@@ -2,4 +2,9 @@
     <color name="background">#0D110F</color>
     <color name="text">#EEF5F0</color>
     <color name="hint">#93A39A</color>
+    <color name="surface">#171D1A</color>
+    <color name="accent">#7ED9A0</color>
+    <color name="deep">#245C42</color>
+    <color name="error">#FF7A70</color>
+    <color name="dot">#22302A</color>
 </resources>

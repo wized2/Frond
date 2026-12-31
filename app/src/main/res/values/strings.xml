@@ -9,4 +9,26 @@
     <string name="add_widget">Add to home screen</string>
     <string name="updated">Widget updated</string>
     <string name="pin_unsupported">This launcher can\'t add widgets from an app. Add Frond from the widget picker, then tap it.</string>
+    <string name="empty_widgets">No widgets yet. Grow your first one.</string>
+    <string name="your_widgets">Your widgets</string>
+    <string name="new_widget">New widget</string>
+    <string name="edit_widget">Edit widget</string>
+    <string name="broken_widget">Needs fixing</string>
+    <string name="delete">Delete</string>
+    <string name="delete_widget">Delete %1$s?</string>
+    <string name="back">← Back</string>
+    <string name="edit_code">← Edit code</string>
+    <string name="step_copy">1. Copy the prompt</string>
+    <string name="step_describe">2. Give it to your AI and describe your widget. Use the full prompt if your AI can\'t open links.</string>
+    <string name="step_paste">3. Paste the code</string>
+    <string name="copy_full_prompt">Copy full prompt</string>
+    <string name="images">Images</string>
+    <string name="images_hint">Tap a name to copy it, long press to delete.</string>
+    <string name="add_image">Add image</string>
+    <string name="image_failed">Couldn\'t read that image.</string>
+    <string name="copy_error">Copy error for your AI</string>
+    <string name="clock_note">Live clocks appear once the widget is on your home screen.</string>
+    <string name="apply_widget">Apply to this widget</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
 </resources>
