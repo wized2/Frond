@@ -1,4 +1,12 @@
 <resources>
     <string name="app_name">Frond</string>
-    <string name="empty_widgets">No widgets yet. Grow your first one.</string>
+    <string name="widget_empty">Tap to add widget code.</string>
+    <string name="copy_prompt">Copy prompt</string>
+    <string name="prompt_url" translatable="false">https://raw.githubusercontent.com/wized2/frond/beta/docs/PROMPT.md</string>
+    <string name="copied">Copied</string>
+    <string name="paste_hint">Paste widget code here</string>
+    <string name="preview">Preview</string>
+    <string name="add_widget">Add to home screen</string>
+    <string name="updated">Widget updated</string>
+    <string name="pin_unsupported">This launcher can\'t add widgets from an app. Add Frond from the widget picker, then tap it.</string>
 </resources>

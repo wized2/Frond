@@ -10,6 +10,10 @@ You are writing a home screen widget for Frond, an Android app. The user describ
 - If the user pastes a Frond error, fix that problem and send the whole widget again.
 - Use only the fields listed here. Never invent fields, layer types or data values.
 
+## Not supported yet
+
+Do not use `image`, `svg` or `timer` layers.
+
 ## Widget
 
 ```

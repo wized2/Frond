@@ -1,0 +1,178 @@
+package com.endroid.frond
+
+import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.util.TypedValue
+import android.widget.RemoteViews
+
+/** Saved widget code, per placed widget. */
+object Store {
+    private fun prefs(context: Context) = context.getSharedPreferences("widgets", Context.MODE_PRIVATE)
+
+    fun get(context: Context, id: Int): String? = prefs(context).getString("$id", null)
+
+    fun put(context: Context, id: Int, code: String) = prefs(context).edit().putString("$id", code).apply()
+
+    fun remove(context: Context, id: Int) = prefs(context).edit().remove("$id").apply()
+}
+
+/**
+ * Android limits when a widget can redraw: updatePeriodMillis is at least 30 minutes, battery
+ * broadcasts can't be declared in the manifest, and periodic jobs run at most every 15 minutes.
+ * Exact time needs a clock layer, which Android updates itself.
+ */
+class FrondWidgetProvider : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            ACTION_REFRESH, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            -> updateAll(context)
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { update(context, manager, it) }
+        schedule(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, options: Bundle,
+    ) = update(context, manager, id)
+
+    override fun onDeleted(context: Context, ids: IntArray) = ids.forEach { Store.remove(context, it) }
+
+    override fun onDisabled(context: Context) {
+        context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+    }
+
+    companion object {
+        private const val ACTION_REFRESH = "com.endroid.frond.REFRESH"
+        private const val JOB_ID = 1
+
+        fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
+            .getAppWidgetIds(ComponentName(context, FrondWidgetProvider::class.java))
+
+        fun updateAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            ids(context).forEach { update(context, manager, it) }
+        }
+
+        private fun schedule(context: Context) {
+            val jobs = context.getSystemService(JobScheduler::class.java)
+            if (jobs.getPendingJob(JOB_ID) != null) return
+            val service = ComponentName(context, RefreshJob::class.java)
+            jobs.schedule(JobInfo.Builder(JOB_ID, service).setPeriodic(15 * 60 * 1000L).build())
+        }
+
+        fun update(context: Context, manager: AppWidgetManager, id: Int) {
+            val views = try {
+                Store.get(context, id)?.let { build(context, manager, id, Parser.parse(it)) }
+                    ?: message(context, id, context.getString(R.string.widget_empty))
+            } catch (e: FrondError) {
+                message(context, id, e.message.orEmpty())
+            }
+            manager.updateAppWidget(id, views)
+        }
+
+        private fun message(context: Context, id: Int, text: String) =
+            RemoteViews(context.packageName, R.layout.widget_message).apply {
+                setTextViewText(R.id.message, text)
+                val open = Intent(context, MainActivity::class.java)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    .setData(Uri.parse("frond://widget/$id"))
+                setOnClickPendingIntent(R.id.message, activity(context, open))
+            }
+
+        private fun build(context: Context, manager: AppWidgetManager, id: Int, widget: Widget): RemoteViews {
+            val options = manager.getAppWidgetOptions(id)
+            fun px(dp: Float) = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, dp, context.resources.displayMetrics,
+            ).toInt()
+            // Portrait size is min width x max height.
+            val w = px(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widget.cols * 80).toFloat())
+            val h = px(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, widget.rows * 80).toFloat())
+            val rendered = Renderer.render(widget, Data.now(context), w, h)
+            // Zones are in bitmap pixels; stretch them if the bitmap was capped.
+            val stretch = w.coerceAtLeast(1).toFloat() / rendered.bitmap.width
+
+            val root = RemoteViews(context.packageName, R.layout.widget)
+            root.setImageViewBitmap(R.id.art, rendered.bitmap)
+            root.setContentDescription(R.id.art, widget.name)
+            root.removeAllViews(R.id.overlay)
+
+            fun place(zone: Zone, layout: Int, setup: RemoteViews.() -> Unit) {
+                val views = RemoteViews(context.packageName, layout)
+                val r = zone.rect
+                views.setViewPadding(
+                    R.id.zone,
+                    (r.left * stretch).toInt().coerceAtLeast(0),
+                    (r.top * stretch).toInt().coerceAtLeast(0),
+                    (w - r.right * stretch).toInt().coerceAtLeast(0),
+                    (h - r.bottom * stretch).toInt().coerceAtLeast(0),
+                )
+                views.setup()
+                root.addView(R.id.overlay, views)
+            }
+
+            rendered.clocks.forEach { zone ->
+                place(zone, R.layout.zone_clock) {
+                    val layer = zone.layer
+                    val format = layer.strings["format"] ?: "HH:mm"
+                    setCharSequence(R.id.clock, "setFormat12Hour", format)
+                    setCharSequence(R.id.clock, "setFormat24Hour", format)
+                    val size = layer.numbers["fontSize"]?.eval(emptyMap())?.toFloat() ?: 32f
+                    setTextViewTextSize(R.id.clock, TypedValue.COMPLEX_UNIT_PX, size * zone.scale * stretch)
+                    layer.strings["color"]?.let { setTextColor(R.id.clock, Parser.color(it)) }
+                }
+            }
+            rendered.taps.forEachIndexed { n, zone ->
+                val tap = zone.layer.tap ?: return@forEachIndexed
+                val pending = pending(context, id, n, tap) ?: return@forEachIndexed
+                place(zone, R.layout.zone_tap) { setOnClickPendingIntent(R.id.tap, pending) }
+            }
+            return root
+        }
+
+        private fun activity(context: Context, intent: Intent): PendingIntent =
+            PendingIntent.getActivity(
+                context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+
+        private fun pending(context: Context, id: Int, n: Int, tap: Tap): PendingIntent? {
+            // A unique data URI keeps PendingIntents for different zones apart.
+            val key = Uri.parse("frond://tap/$id/$n")
+            return when (tap.action) {
+                "refresh" -> PendingIntent.getBroadcast(
+                    context,
+                    0,
+                    Intent(context, FrondWidgetProvider::class.java).setAction(ACTION_REFRESH).setData(key),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                "open_app" -> context.packageManager.getLaunchIntentForPackage(tap.target)
+                    ?.let { activity(context, it) }
+                else -> activity(context, Intent(Intent.ACTION_VIEW, Uri.parse(tap.target)))
+            }
+        }
+    }
+}
+
+/** Redraws for battery and date changes. */
+class RefreshJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        FrondWidgetProvider.updateAll(this)
+        return false
+    }
+
+    override fun onStopJob(params: JobParameters) = false
+}

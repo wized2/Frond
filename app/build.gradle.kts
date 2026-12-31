@@ -89,3 +89,9 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    // Android's org.json is a stub on the JVM.
+    testImplementation("org.json:json:20240303")
+}

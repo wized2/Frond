@@ -1,0 +1,181 @@
+package com.endroid.frond
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** Pasted widget code is untrusted: everything is checked here, before anything is drawn. */
+class Widget(
+    val name: String,
+    val cols: Int,
+    val rows: Int,
+    val background: Paint?,
+    val radius: Float,
+    val layers: List<Layer>,
+)
+
+/** A solid color (one entry) or a gradient. */
+class Paint(val type: String, val angle: Float, val colors: IntArray)
+
+class Shadow(val blur: Float, val dx: Float, val dy: Float, val color: Int)
+
+class Tap(val action: String, val target: String)
+
+class Layer(
+    val type: String,
+    val numbers: Map<String, Expr>,
+    val strings: Map<String, String>,
+    val fill: Paint?,
+    val stroke: Paint?,
+    val track: Paint?,
+    val shadow: Shadow?,
+    val text: List<Any>,
+    val tap: Tap?,
+    val children: List<Layer>,
+)
+
+object Parser {
+    private const val MAX_BYTES = 64 * 1024
+    private const val MAX_LAYERS = 200
+    private const val MAX_DEPTH = 4
+    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock")
+    private val LATER = setOf("image", "svg", "web", "timer")
+    private val NUMBERS = listOf(
+        "x", "y", "w", "h", "x2", "y2", "start", "sweep", "strokeWidth", "fontSize", "weight",
+        "value", "radius", "opacity", "rotate", "visible",
+    )
+    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color")
+
+    fun parse(code: String): Widget {
+        // AIs often wrap the JSON in a code block; accept that.
+        val json = code.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        if (json.toByteArray().size > MAX_BYTES) throw FrondError("Code is larger than 64 KB.")
+        val root = try {
+            JSONObject(json)
+        } catch (e: JSONException) {
+            throw FrondError("Code is not valid JSON: ${e.message}")
+        } catch (e: StackOverflowError) {
+            throw FrondError("Code is nested too deeply.")
+        }
+        if (root.optInt("frond") != 1) throw FrondError("\"frond\" must be 1.")
+        val size = root.optJSONObject("size")
+        val bg = root.optJSONObject("background")
+        val count = intArrayOf(0)
+        return Widget(
+            name = root.optString("name", "Widget").take(60),
+            cols = (size?.optInt("cols", 2) ?: 2).coerceIn(1, 8),
+            rows = (size?.optInt("rows", 2) ?: 2).coerceIn(1, 8),
+            background = bg?.let { wrap("Background") { paint(it.opt("fill")) } },
+            radius = bg?.optDouble("radius", 0.0)?.toFloat() ?: 0f,
+            layers = layers(root.optJSONArray("layers"), 1, count),
+        )
+    }
+
+    private fun <T> wrap(where: String, block: () -> T): T = try {
+        block()
+    } catch (e: FrondError) {
+        throw FrondError("$where: ${e.message}")
+    }
+
+    private fun layers(array: JSONArray?, depth: Int, count: IntArray): List<Layer> {
+        if (array == null) return emptyList()
+        return List(array.length()) { n ->
+            val number = ++count[0]
+            if (number > MAX_LAYERS) throw FrondError("More than $MAX_LAYERS layers.")
+            val o = array.optJSONObject(n) ?: throw FrondError("Layer $number: not an object.")
+            val type = o.optString("type")
+            if (type in LATER) throw FrondError("Layer $number: \"$type\" is not supported yet. Use other layers.")
+            if (type !in TYPES) throw FrondError("Layer $number: unknown type \"$type\".")
+            if (type == "group" && depth > MAX_DEPTH) {
+                throw FrondError("Layer $number: groups can only be $MAX_DEPTH deep.")
+            }
+            val children = if (type == "group") layers(o.optJSONArray("layers"), depth + 1, count) else emptyList()
+            wrap("Layer $number ($type)") { layer(type, o, children) }
+        }
+    }
+
+    private fun layer(type: String, o: JSONObject, children: List<Layer>): Layer {
+        val numbers = NUMBERS.filter { o.has(it) }.associateWith { number(it, o.get(it)) }
+        return Layer(
+            type = type,
+            numbers = numbers,
+            strings = STRINGS.filter { o.has(it) }.associateWith { o.optString(it) },
+            fill = paint(o.opt("fill")),
+            stroke = paint(o.opt("stroke")),
+            track = paint(o.opt("track")),
+            shadow = o.optJSONObject("shadow")?.let {
+                Shadow(
+                    it.optDouble("blur", 0.0).toFloat().coerceIn(0f, 100f),
+                    it.optDouble("dx", 0.0).toFloat(),
+                    it.optDouble("dy", 0.0).toFloat(),
+                    color(it.optString("color", "#66000000")),
+                )
+            },
+            text = if (type == "text") template(o.optString("text")) else emptyList(),
+            tap = o.optJSONObject("tap")?.let { tap(it) },
+            children = children,
+        )
+    }
+
+    private fun number(key: String, value: Any): Expr = when (value) {
+        is Number -> value.toDouble().let { n -> Expr { n } }
+        is Boolean -> (if (value) 1.0 else 0.0).let { n -> Expr { n } }
+        is String -> wrap("\"$key\"") { Expr.parse(value) }
+        else -> throw FrondError("\"$key\" must be a number or an expression.")
+    }
+
+    /** Splits "{battery}%" into literal strings, names (Placeholder) and expressions. */
+    private fun template(text: String): List<Any> {
+        val parts = mutableListOf<Any>()
+        var last = 0
+        for (m in Regex("\\{([^{}]*)\\}").findAll(text.take(500))) {
+            parts += text.substring(last, m.range.first)
+            val inner = m.groupValues[1].trim()
+            parts += if (inner == "monthName" || inner == "dayName") Placeholder(inner) else Expr.parse(inner)
+            last = m.range.last + 1
+        }
+        parts += text.take(500).substring(last)
+        return parts
+    }
+
+    private fun tap(o: JSONObject): Tap = when (val action = o.optString("action")) {
+        "refresh" -> Tap(action, "")
+        "open_app" -> Tap(action, o.optString("package").ifEmpty { throw FrondError("open_app needs \"package\".") })
+        "open_url" -> {
+            val url = o.optString("url")
+            if (!url.startsWith("https://") && !url.startsWith("http://")) {
+                throw FrondError("open_url needs an http or https \"url\".")
+            }
+            Tap(action, url)
+        }
+        else -> throw FrondError("unknown tap action \"$action\".")
+    }
+
+    private fun paint(value: Any?): Paint? = when (value) {
+        null -> null
+        is String -> Paint("solid", 0f, intArrayOf(color(value)))
+        is JSONObject -> {
+            val type = value.optString("type", "linear")
+            if (type !in setOf("linear", "radial", "sweep")) throw FrondError("unknown gradient \"$type\".")
+            val colors = value.optJSONArray("colors")
+            if (colors == null || colors.length() !in 2..16) throw FrondError("a gradient needs 2 to 16 colors.")
+            Paint(
+                type,
+                value.optDouble("angle", 0.0).toFloat(),
+                IntArray(colors.length()) { color(colors.optString(it)) },
+            )
+        }
+        else -> throw FrondError("a paint must be a color or a gradient.")
+    }
+
+    fun color(s: String): Int {
+        val hex = s.removePrefix("#")
+        val value = hex.toLongOrNull(16)
+        if (!s.startsWith("#") || value == null || (hex.length != 6 && hex.length != 8)) {
+            throw FrondError("bad color \"$s\", use #RRGGBB or #AARRGGBB.")
+        }
+        return (if (hex.length == 6) value or 0xFF000000L else value).toInt()
+    }
+}
+
+data class Placeholder(val name: String)

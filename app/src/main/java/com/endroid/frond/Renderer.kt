@@ -1,0 +1,240 @@
+package com.endroid.frond
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.SweepGradient
+import android.graphics.Typeface
+import android.os.BatteryManager
+import android.os.Build
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.roundToLong
+import kotlin.math.sin
+import android.graphics.Paint as Brush
+
+/** Current values for expressions and text. */
+class Data(val values: Map<String, Double>, val names: Map<String, String>) {
+    companion object {
+        fun now(context: Context): Data {
+            val battery = context.getSystemService(BatteryManager::class.java)
+            val c = Calendar.getInstance()
+            val date = Date(c.timeInMillis)
+            return Data(
+                mapOf(
+                    "battery" to battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                        .coerceIn(0, 100).toDouble(),
+                    "charging" to if (battery.isCharging) 1.0 else 0.0,
+                    "hour" to c.get(Calendar.HOUR_OF_DAY).toDouble(),
+                    "minute" to c.get(Calendar.MINUTE).toDouble(),
+                    "day" to c.get(Calendar.DAY_OF_MONTH).toDouble(),
+                    "month" to (c.get(Calendar.MONTH) + 1).toDouble(),
+                    "weekday" to ((c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1).toDouble(),
+                ),
+                mapOf(
+                    "monthName" to SimpleDateFormat("MMM", Locale.getDefault()).format(date),
+                    "dayName" to SimpleDateFormat("EEE", Locale.getDefault()).format(date),
+                ),
+            )
+        }
+    }
+}
+
+/** A tap zone or live clock, in bitmap pixels. */
+class Zone(val layer: Layer, val rect: RectF, val scale: Float)
+
+class Rendered(val bitmap: Bitmap, val taps: List<Zone>, val clocks: List<Zone>)
+
+object Renderer {
+    /** Keeps a widget's bitmap well under the RemoteViews memory limit (4 bytes per pixel). */
+    const val MAX_PIXELS = 1_000_000
+
+    fun render(widget: Widget, data: Data, width: Int, height: Int): Rendered {
+        var w = width.coerceAtLeast(1)
+        var h = height.coerceAtLeast(1)
+        if (w.toLong() * h > MAX_PIXELS) {
+            val shrink = kotlin.math.sqrt(MAX_PIXELS.toDouble() / (w.toLong() * h))
+            w = (w * shrink).toInt().coerceAtLeast(1)
+            h = (h * shrink).toInt().coerceAtLeast(1)
+        }
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val scale = min(w / (widget.cols * 100f), h / (widget.rows * 100f))
+        widget.background?.let {
+            val box = RectF(0f, 0f, w.toFloat(), h.toFloat())
+            val brush = brush(it, box, 1f)
+            canvas.drawRoundRect(box, widget.radius * scale, widget.radius * scale, brush)
+        }
+        val left = (w - widget.cols * 100 * scale) / 2
+        val top = (h - widget.rows * 100 * scale) / 2
+        canvas.translate(left, top)
+        canvas.scale(scale, scale)
+        val drawing = Drawing(canvas, data, scale, left, top)
+        widget.layers.forEach { drawing.draw(it, 0f, 0f, 1f) }
+        return Rendered(bitmap, drawing.taps, drawing.clocks)
+    }
+
+    private fun brush(paint: Paint, box: RectF, alpha: Float): Brush {
+        val brush = Brush(Brush.ANTI_ALIAS_FLAG)
+        brush.color = paint.colors[0]
+        if (paint.type != "solid") {
+            val cx = box.centerX()
+            val cy = box.centerY()
+            val radius = (hypot(box.width(), box.height()) / 2).coerceAtLeast(1f)
+            brush.color = -0x1000000
+            brush.shader = when (paint.type) {
+                "radial" -> RadialGradient(cx, cy, radius, paint.colors, null, Shader.TileMode.CLAMP)
+                // Starts at the top, like arcs.
+                "sweep" -> SweepGradient(cx, cy, paint.colors, null).apply {
+                    setLocalMatrix(android.graphics.Matrix().apply { setRotate(paint.angle - 90, cx, cy) })
+                }
+                else -> {
+                    val a = Math.toRadians(paint.angle.toDouble())
+                    val dx = cos(a).toFloat() * box.width() / 2
+                    val dy = sin(a).toFloat() * box.height() / 2
+                    LinearGradient(cx - dx, cy - dy, cx + dx, cy + dy, paint.colors, null, Shader.TileMode.CLAMP)
+                }
+            }
+        }
+        brush.alpha = (brush.alpha * alpha).toInt()
+        return brush
+    }
+
+    private class Drawing(
+        val canvas: Canvas,
+        val data: Data,
+        val scale: Float,
+        val left: Float,
+        val top: Float,
+    ) {
+        val taps = mutableListOf<Zone>()
+        val clocks = mutableListOf<Zone>()
+
+        private fun Layer.num(key: String, default: Float = 0f): Float =
+            numbers[key]?.eval(data.values)?.toFloat()?.takeIf { it.isFinite() } ?: default
+
+        fun draw(layer: Layer, originX: Float, originY: Float, parentAlpha: Float) {
+            if (layer.num("visible", 1f) == 0f) return
+            val alpha = parentAlpha * layer.num("opacity", 1f).coerceIn(0f, 1f)
+            val x = originX + layer.num("x")
+            val y = originY + layer.num("y")
+            val box = RectF(x, y, x + layer.num("w"), y + layer.num("h"))
+            val path = if (layer.type == "path") {
+                PathData.parse(layer.strings["d"].orEmpty()).apply { offset(x, y) }
+            } else {
+                null
+            }
+            path?.computeBounds(box, true)
+            if (layer.type == "line") box.set(x, y, originX + layer.num("x2"), originY + layer.num("y2"))
+
+            if (layer.tap != null) {
+                val zone = RectF(box).apply { sort() }
+                taps += Zone(layer, toPixels(zone), scale)
+            }
+
+            canvas.save()
+            canvas.rotate(layer.num("rotate"), box.centerX(), box.centerY())
+            val radius = layer.num("radius")
+            when (layer.type) {
+                "group" -> layer.children.forEach { draw(it, x, y, alpha) }
+                "rect" -> shape(layer, box, alpha) { canvas.drawRoundRect(box, radius, radius, it) }
+                "circle" -> shape(layer, box, alpha) {
+                    canvas.drawCircle(box.centerX(), box.centerY(), min(box.width(), box.height()) / 2, it)
+                }
+                "arc" -> shape(layer, box, alpha) {
+                    canvas.drawArc(box, layer.num("start") - 90, layer.num("sweep"), false, it)
+                }
+                "line" -> {
+                    val bounds = RectF(box).apply { sort() }
+                    layer.stroke?.let {
+                        val brush = stroke(layer, it, bounds, alpha)
+                        canvas.drawLine(box.left, box.top, box.right, box.bottom, brush)
+                    }
+                }
+                "path" -> shape(layer, box, alpha) { canvas.drawPath(path ?: Path(), it) }
+                "bar" -> {
+                    layer.track?.let { canvas.drawRoundRect(box, radius, radius, brush(it, box, alpha)) }
+                    layer.fill?.let {
+                        val filled = box.width() * layer.num("value").coerceIn(0f, 100f) / 100
+                        canvas.save()
+                        canvas.clipRect(box.left, box.top, box.left + filled, box.bottom)
+                        canvas.drawRoundRect(box, radius, radius, brush(it, box, alpha))
+                        canvas.restore()
+                    }
+                }
+                "text" -> text(layer, box, alpha)
+                "clock" -> clocks += Zone(layer, toPixels(box), scale)
+            }
+            canvas.restore()
+        }
+
+        private fun toPixels(r: RectF) = RectF(
+            left + r.left * scale, top + r.top * scale, left + r.right * scale, top + r.bottom * scale,
+        )
+
+        private fun stroke(layer: Layer, paint: Paint, box: RectF, alpha: Float): Brush =
+            brush(paint, box, alpha).apply {
+                style = Brush.Style.STROKE
+                strokeWidth = layer.num("strokeWidth", 1f)
+                strokeCap = if (layer.strings["cap"] == "round") Brush.Cap.ROUND else Brush.Cap.BUTT
+                shadow(layer, this)
+            }
+
+        private fun shape(layer: Layer, box: RectF, alpha: Float, draw: (Brush) -> Unit) {
+            layer.fill?.let { draw(brush(it, box, alpha).also { b -> shadow(layer, b) }) }
+            layer.stroke?.let { draw(stroke(layer, it, box, alpha)) }
+        }
+
+        // Shadow sizes are in pixels on a scaled canvas, so scale them by hand.
+        private fun shadow(layer: Layer, brush: Brush) {
+            val s = layer.shadow ?: return
+            if (s.blur > 0) brush.setShadowLayer(s.blur * scale, s.dx * scale, s.dy * scale, s.color)
+        }
+
+        private fun text(layer: Layer, box: RectF, alpha: Float) {
+            val value = layer.text.joinToString("") { part ->
+                when (part) {
+                    is Placeholder -> data.names[part.name].orEmpty()
+                    is Expr -> format(part.eval(data.values))
+                    else -> part.toString()
+                }
+            }
+            val brush = brush(layer.fill ?: Paint("solid", 0f, intArrayOf(-1)), box, alpha)
+            brush.textSize = layer.num("fontSize", 16f)
+            brush.typeface = typeface(layer.strings["font"], layer.num("weight", 400f).toInt())
+            val x = when (layer.strings["align"]) {
+                "center" -> box.centerX().also { brush.textAlign = Brush.Align.CENTER }
+                "right" -> box.right.also { brush.textAlign = Brush.Align.RIGHT }
+                else -> box.left
+            }
+            shadow(layer, brush)
+            canvas.drawText(value, x, box.centerY() - (brush.ascent() + brush.descent()) / 2, brush)
+        }
+
+        private fun format(n: Double): String =
+            if (n == n.roundToLong().toDouble()) n.roundToLong().toString() else "%.1f".format(n)
+
+        private fun typeface(font: String?, weight: Int): Typeface {
+            val base = when (font) {
+                "serif" -> Typeface.SERIF
+                "mono" -> Typeface.MONOSPACE
+                else -> Typeface.SANS_SERIF
+            }
+            return if (Build.VERSION.SDK_INT >= 28) {
+                Typeface.create(base, weight.coerceIn(100, 900), false)
+            } else {
+                Typeface.create(base, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
+            }
+        }
+    }
+}

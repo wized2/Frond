@@ -10,7 +10,7 @@ Priorities: wide visual freedom with maximum efficiency.
 
 ## Current state
 
-Early setup. `app/` is an empty Kotlin app (`com.endroid.frond`); CI in `.github/workflows/build.yml` builds it. A push to `main` publishes a release for the `versionName` in `app/build.gradle.kts`.
+`app/` is a Kotlin app (`com.endroid.frond`) with the parser, native renderer and home screen widget, using platform APIs only; CI in `.github/workflows/build.yml` builds it. A push to `main` publishes a release for the `versionName` in `app/build.gradle.kts`.
 
 - `docs/SPEC.md`: widget format, version 1 (draft)
 - `PLAN.md`: how it works, competition and roadmap

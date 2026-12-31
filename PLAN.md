@@ -50,15 +50,15 @@ Google announced Create My Widget in May 2026, which makes widgets from plain-la
 - [ ] Public hosting for the prompt link
 
 ### 2. Core app
-- [ ] Kotlin project setup
-- [ ] Code parser with clear errors
-- [ ] Native renderer: text, shapes, images and bars
-- [ ] Time and battery data
-- [ ] Preview and add to home screen
-- [ ] Tap actions
+- [x] Kotlin project setup
+- [x] Code parser with clear errors
+- [ ] Native renderer: text, shapes and bars done; images to do
+- [x] Time and battery data
+- [x] Preview and add to home screen
+- [x] Tap actions
 
 ### 3. More engines
-- [ ] Live clock and timer
+- [ ] Live clock (done) and timer
 - [ ] SVG layer
 - [ ] Prototype the web layer using a VirtualDisplay, then keep it only if reliable
 - [ ] Prototype Remote Compose for Android 16+ animation
