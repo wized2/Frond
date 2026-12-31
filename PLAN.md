@@ -26,15 +26,20 @@ Frond mixes engines and uses the lightest one that can do the job. The format is
 | Native art | Shapes, paths, gradients, text and images, drawn into one image | Only when its data changes |
 | Native live | Android's own clock and timer views | Handled by Android |
 | SVG | Detailed vector artwork, drawn into the art image | Only when its data changes |
-| Web | HTML and CSS saved as a picture | On request or data change |
+| Web (experimental) | HTML and CSS saved as a picture | On request or data change |
+| Remote Compose (later) | Native animation and richer effects on Android 16+ | Not designed yet |
 | Touch | Invisible tap areas | On tap |
 
 ## Limits
 
-- No smooth animation
+- No smooth animation in version 1. Remote Compose may add it on Android 16+, with a static fallback on older versions. Its library is still in alpha.
 - Android limits how often widgets update and how large their images can be
 - Live native text has fewer styling options than drawn text
 - The web engine uses more memory and battery, and runs no JavaScript
+
+## Competition
+
+Google announced Create My Widget in May 2026, which makes widgets from plain-language requests using Gemini. Frond aims to stand apart by working with any AI and giving users code they can edit and share.
 
 ## Roadmap (proposed)
 
@@ -54,7 +59,8 @@ Frond mixes engines and uses the lightest one that can do the job. The format is
 ### 3. More engines
 - [ ] Live clock and timer
 - [ ] SVG layer
-- [ ] Prototype the web layer, then keep it only if reliable
+- [ ] Prototype the web layer using a VirtualDisplay, then keep it only if reliable
+- [ ] Prototype Remote Compose for Android 16+ animation
 
 ### 4. Polish
 - [ ] Saved widget gallery, edit and delete
