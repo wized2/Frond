@@ -19,44 +19,50 @@ Some AI apps can't open links, so Frond should also offer **Copy full prompt**.
 
 ## Under the hood
 
-Frond reads the code and draws the widget natively. It doesn't run code or use a web view.
+Frond mixes engines and uses the lightest one that can do the job. The format is in [docs/SPEC.md](docs/SPEC.md).
 
-| Layer | What it does | Updates |
+| Engine | What it does | Updates |
 |---|---|---|
-| Art | Shapes, paths, gradients, text and images, drawn into one image | Only when its data changes |
-| Live | Android's own clock, timer and progress views | Handled by Android |
+| Native art | Shapes, paths, gradients, text and images, drawn into one image | Only when its data changes |
+| Native live | Android's own clock and timer views | Handled by Android |
+| SVG | Detailed vector artwork, drawn into the art image | Only when its data changes |
+| Web | HTML and CSS saved as a picture | On request or data change |
 | Touch | Invisible tap areas | On tap |
-
-Simple expressions connect the design to data, for example `"sweep": "battery * 3.6"`.
 
 ## Limits
 
 - No smooth animation
 - Android limits how often widgets update and how large their images can be
 - Live native text has fewer styling options than drawn text
+- The web engine uses more memory and battery, and runs no JavaScript
 
 ## Roadmap (proposed)
 
 ### 1. Format
-- [ ] Widget format spec, version 1
+- [x] Widget format spec, version 1 (draft)
 - [ ] AI prompt file and example widgets
 - [ ] Public hosting for the prompt link
 
 ### 2. Core app
 - [ ] Kotlin project setup
 - [ ] Code parser with clear errors
-- [ ] Renderer for text, shapes, images and progress bars
+- [ ] Native renderer: text, shapes, images and bars
 - [ ] Time and battery data
 - [ ] Preview and add to home screen
-- [ ] Tap to open apps
+- [ ] Tap actions
 
-### 3. Polish
+### 3. More engines
+- [ ] Live clock and timer
+- [ ] SVG layer
+- [ ] Prototype the web layer, then keep it only if reliable
+
+### 4. Polish
 - [ ] Saved widget gallery, edit and delete
 - [ ] Sizes and resizing
 - [ ] RAM, storage and network data
 - [ ] Custom fonts
 
-### 4. Release
+### 5. Release
 - [ ] Test on Android versions and launchers
 - [ ] Choose a license
 - [ ] Publish on GitHub, then F-Droid
