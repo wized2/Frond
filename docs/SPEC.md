@@ -99,7 +99,7 @@ Not part of version 1. Remote Compose (Android 16+) is a candidate for a later v
 
 ## Data and expressions
 
-Values: `battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday).
+Values: `battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday). Text braces also take `monthName` (Dec) and `dayName` (Thu), in the phone's language.
 
 Numeric fields accept a number or an expression:
 
