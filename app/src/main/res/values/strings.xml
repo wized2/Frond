@@ -34,4 +34,5 @@
     <string name="templates">Start from a template</string>
     <string name="share">Share code</string>
     <string name="duplicate">Duplicate</string>
+    <string name="edit">Edit</string>
 </resources>

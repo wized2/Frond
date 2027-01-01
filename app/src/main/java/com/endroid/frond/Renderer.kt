@@ -93,6 +93,10 @@ object Renderer {
             val box = RectF(0f, 0f, w.toFloat(), h.toFloat())
             val brush = brush(it, box, 1f)
             canvas.drawRoundRect(box, widget.radius * scale, widget.radius * scale, brush)
+            // Layers must not poke out past the rounded corners.
+            canvas.clipPath(Path().apply {
+                addRoundRect(box, widget.radius * scale, widget.radius * scale, Path.Direction.CW)
+            })
         }
         val left = (w - widget.cols * 100 * scale) / 2
         val top = (h - widget.rows * 100 * scale) / 2

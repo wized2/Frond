@@ -38,6 +38,8 @@ class MainActivity : AppCompatActivity() {
     private var screen = Screen.HOME
     private var code = ""
     private var editing: String? = null
+    /** Typed code that isn't saved yet, so leaving the preview doesn't lose it. */
+    private var draft = ""
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var field: TextInputLayout? = null
 
@@ -54,6 +56,7 @@ class MainActivity : AppCompatActivity() {
             screen = Screen.valueOf(savedInstanceState.getString("screen", Screen.HOME.name))
             code = savedInstanceState.getString("code", "")
             editing = savedInstanceState.getString("editing")
+            draft = savedInstanceState.getString("draft", "")
         } else if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             code = Store.get(this, widgetId).orEmpty()
             screen = Screen.CREATE
@@ -91,6 +94,7 @@ class MainActivity : AppCompatActivity() {
         outState.putString("screen", screen.name)
         outState.putString("code", code)
         outState.putString("editing", editing)
+        outState.putString("draft", draft)
     }
 
     override fun onResume() {
@@ -100,7 +104,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun goBack() {
         keepInput()
-        show(if (screen == Screen.PREVIEW) Screen.CREATE else Screen.HOME)
+        if (screen == Screen.CREATE && editing == null) draft = code
+        show(Screen.HOME)
     }
 
     private fun keepInput() {
@@ -153,7 +158,7 @@ class MainActivity : AppCompatActivity() {
             val fab = ExtendedFloatingActionButton(this).apply {
                 setText(R.string.new_widget)
                 setIconResource(R.drawable.ic_add)
-                setOnClickListener { open("", null, Screen.CREATE) }
+                setOnClickListener { open(draft, null, Screen.CREATE) }
             }
             val params = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END,
@@ -340,6 +345,7 @@ class MainActivity : AppCompatActivity() {
         column.add(
             button(R.layout.button_filled, R.string.preview, R.drawable.ic_eye) {
                 keepInput()
+                if (editing == null) draft = code
                 show(Screen.PREVIEW)
             },
             24,
@@ -376,7 +382,12 @@ class MainActivity : AppCompatActivity() {
         val label = if (placed) R.string.apply_widget else R.string.add_widget
         column.add(button(R.layout.button_filled, label, R.drawable.ic_add) { addWidget() }, 24)
         column.add(
+            button(R.layout.button_tonal, R.string.edit, R.drawable.ic_edit) { show(Screen.CREATE) },
+            8,
+        )
+        column.add(
             button(R.layout.button_tonal, R.string.save, R.drawable.ic_save) {
+                draft = ""
                 editing = Library.save(this, editing, code)
                 toast(R.string.saved)
                 show(Screen.HOME)
