@@ -71,7 +71,7 @@ Google announced Create My Widget in May 2026, which makes widgets from plain-la
 
 ### 5. Release
 - [ ] Test on Android versions and launchers
-- [ ] Choose a license
+- [x] Choose a license (MIT)
 - [ ] Publish on GitHub, then F-Droid
 
 ### Later ideas
