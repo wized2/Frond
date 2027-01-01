@@ -17,7 +17,7 @@ class Widget(
 )
 
 /** A solid color (one entry) or a gradient. */
-class Paint(val type: String, val angle: Float, val colors: IntArray)
+class Paint(val type: String, val angle: Float, val colors: IntArray, val stops: FloatArray? = null)
 
 class Shadow(val blur: Float, val dx: Float, val dy: Float, val color: Int)
 
@@ -43,17 +43,18 @@ object Parser {
     private const val MAX_BYTES = 64 * 1024
     private const val MAX_LAYERS = 200
     private const val MAX_DEPTH = 4
-    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock", "timer", "image", "svg")
+    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock", "timer", "image", "svg", "wave", "polygon")
     private val LATER = setOf("web")
     private val NUMBERS = listOf(
         "x", "y", "w", "h", "x2", "y2", "start", "sweep", "strokeWidth", "fontSize", "weight",
         "value", "radius", "opacity", "rotate", "visible", "repeat", "maxLines", "letterSpacing", "italic", "grain",
+        "gloss", "blur", "backdropBlur", "sides", "inner", "amplitude", "waves", "phase",
     )
     private val NAMES = setOf(
         "monthName", "dayName", "nextAlarm", "nextEvent", "nextEventTime",
         "event2", "event2Time", "event3", "event3Time",
     )
-    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit", "mode", "target", "code")
+    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit", "mode", "target", "code", "blend")
 
     /** Theme color names usable instead of hex, with fallbacks for tests and old Android. */
     val DEFAULT_THEME = mapOf(
@@ -200,10 +201,19 @@ object Parser {
             if (type !in setOf("linear", "radial", "sweep")) throw FrondError("unknown gradient \"$type\".")
             val colors = value.optJSONArray("colors")
             if (colors == null || colors.length() !in 2..16) throw FrondError("a gradient needs 2 to 16 colors.")
+            val stops = value.optJSONArray("stops")?.let { a ->
+                val list = FloatArray(a.length()) { a.optDouble(it, -1.0).toFloat() }
+                val rising = list.indices.all { list[it] in 0f..1f && (it == 0 || list[it] >= list[it - 1]) }
+                if (list.size != colors.length() || !rising) {
+                    throw FrondError("\"stops\" needs one rising number from 0 to 1 per color.")
+                }
+                list
+            }
             Paint(
                 type,
                 value.optDouble("angle", 0.0).toFloat(),
                 IntArray(colors.length()) { color(colors.optString(it)) },
+                stops,
             )
         }
         else -> throw FrondError("a paint must be a color or a gradient.")

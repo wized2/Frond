@@ -454,8 +454,8 @@ class MainActivity : AppCompatActivity() {
         )
         row(
             column,
-            button(R.layout.button_text, R.string.edit_code, R.drawable.ic_edit) { show(Screen.CREATE) },
-            button(R.layout.button_text, R.string.share, R.drawable.ic_share) { share(code) },
+            button(R.layout.button_tonal, R.string.edit_code, R.drawable.ic_code) { show(Screen.CREATE) },
+            button(R.layout.button_tonal, R.string.share_short, R.drawable.ic_share) { share(code) },
         )
     }
 
@@ -539,7 +539,7 @@ class MainActivity : AppCompatActivity() {
 
     /** docs/PROMPT.md is packaged into the app, so it always matches this version's renderer. */
     private fun fullPrompt(): String {
-        val prompt = assets.open("PROMPT.md").bufferedReader().use { it.readText() }
+        val prompt = assets.open("frond-widget/SKILL.md").bufferedReader().use { it.readText() }
         val names = Images.names(this)
         if (names.isEmpty()) return prompt
         return prompt + "\n\nImages the user has added: " + names.joinToString()

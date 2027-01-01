@@ -1,8 +1,9 @@
 {
-  "rewrites": [{ "source": "/prompt", "destination": "/PROMPT.md" }],
+  "rewrites": [{ "source": "/prompt", "destination": "/frond-widget/SKILL.md" },
+    { "source": "/PROMPT.md", "destination": "/frond-widget/SKILL.md" }],
   "headers": [
     {
-      "source": "/(prompt|PROMPT.md)",
+      "source": "/(prompt|PROMPT.md|frond-widget/SKILL.md)",
       "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }]
     }
   ]

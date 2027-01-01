@@ -72,6 +72,8 @@ More values: `year`, `yearday`, `ram`, `storage`, `ramFree`, `storageFree`, `{ne
 
 Calendar: `{nextEvent}`, `{nextEventTime}`, `{event2}`, `{event3}` and their times, and the value `events`.
 
+`wave` and `polygon` layers, `backdropBlur`, `gloss`, `blur`, `blend` and gradient `stops` are described in `frond-widget/SKILL.md`.
+
 ## Native live layers
 
 ```json

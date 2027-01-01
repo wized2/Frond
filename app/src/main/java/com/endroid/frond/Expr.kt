@@ -12,6 +12,7 @@ fun interface Expr {
         val VALUES = setOf(
             "battery", "charging", "hour", "minute", "day", "month", "weekday",
             "year", "yearday", "ram", "ramFree", "storage", "storageFree", "i", "events",
+            "daysInMonth", "week", "dayProgress", "yearProgress",
         )
 
         fun parse(source: String): Expr = ExprParser(source).parse()

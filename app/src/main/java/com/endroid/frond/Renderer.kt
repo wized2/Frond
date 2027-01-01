@@ -58,6 +58,11 @@ class Data(
             return Data(
                 mapOf(
                     "events" to events.size.toDouble(),
+                    "daysInMonth" to c.getActualMaximum(Calendar.DAY_OF_MONTH).toDouble(),
+                    "week" to c.get(Calendar.WEEK_OF_YEAR).toDouble(),
+                    "dayProgress" to (c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)) * 100 / 1440.0,
+                    "yearProgress" to c.get(Calendar.DAY_OF_YEAR) * 100.0 /
+                        c.getActualMaximum(Calendar.DAY_OF_YEAR),
                     "year" to c.get(Calendar.YEAR).toDouble(),
                     "yearday" to c.get(Calendar.DAY_OF_YEAR).toDouble(),
                     "ram" to (100.0 * (memory.totalMem - memory.availMem) / memory.totalMem).roundToLong().toDouble(),
@@ -157,16 +162,16 @@ object Renderer {
             val radius = (hypot(box.width(), box.height()) / 2).coerceAtLeast(1f)
             brush.color = -0x1000000
             brush.shader = when (paint.type) {
-                "radial" -> RadialGradient(cx, cy, radius, paint.colors, null, Shader.TileMode.CLAMP)
+                "radial" -> RadialGradient(cx, cy, radius, paint.colors, paint.stops, Shader.TileMode.CLAMP)
                 // Starts at the top, like arcs.
-                "sweep" -> SweepGradient(cx, cy, paint.colors, null).apply {
+                "sweep" -> SweepGradient(cx, cy, paint.colors, paint.stops).apply {
                     setLocalMatrix(android.graphics.Matrix().apply { setRotate(paint.angle - 90, cx, cy) })
                 }
                 else -> {
                     val a = Math.toRadians(paint.angle.toDouble())
                     val dx = cos(a).toFloat() * box.width() / 2
                     val dy = sin(a).toFloat() * box.height() / 2
-                    LinearGradient(cx - dx, cy - dy, cx + dx, cy + dy, paint.colors, null, Shader.TileMode.CLAMP)
+                    LinearGradient(cx - dx, cy - dy, cx + dx, cy + dy, paint.colors, paint.stops, Shader.TileMode.CLAMP)
                 }
             }
         }
@@ -188,6 +193,7 @@ object Renderer {
         var inWidget = false
         private var values = data.values
         private var drawn = 0
+        private var blurred = 0
         private val loaded = mutableMapOf<String, Bitmap?>()
         val taps = mutableListOf<Zone>()
         val clocks = mutableListOf<Zone>()
@@ -229,12 +235,29 @@ object Renderer {
                     }
                     values = outer
                 }
+                "wave" -> {
+                    val wave = wave(layer, box, radius)
+                    layer.track?.let {
+                        canvas.drawRoundRect(box, radius, radius, brush(solve(it, box), box, alpha))
+                    }
+                    shape(layer, box, alpha) { canvas.drawPath(wave, it) }
+                }
+                "polygon" -> {
+                    val polygon = polygon(layer, box)
+                    backdrop(layer, polygon, box)
+                    shape(layer, box, alpha) { canvas.drawPath(polygon, it) }
+                    effects(layer, polygon, alpha)
+                }
                 "rect" -> {
+                    backdrop(layer, Path().apply { addRoundRect(box, radius, radius, Path.Direction.CW) }, box)
                     shape(layer, box, alpha) { canvas.drawRoundRect(box, radius, radius, it) }
                     effects(layer, Path().apply { addRoundRect(box, radius, radius, Path.Direction.CW) }, alpha)
                 }
                 "circle" -> {
                     val r = min(box.width(), box.height()) / 2
+                    backdrop(layer, Path().apply {
+                        addCircle(box.centerX(), box.centerY(), r, Path.Direction.CW)
+                    }, box)
                     shape(layer, box, alpha) { canvas.drawCircle(box.centerX(), box.centerY(), r, it) }
                     effects(layer, Path().apply {
                         addCircle(box.centerX(), box.centerY(), r, Path.Direction.CW)
@@ -316,6 +339,117 @@ object Renderer {
         private fun effects(layer: Layer, shape: Path, alpha: Float) {
             layer.glow?.let { glow(shape, it, alpha) }
             grain(shape, layer.num("grain").coerceIn(0f, 1f), alpha)
+            gloss(shape, layer.num("gloss").coerceIn(0f, 1f) * alpha)
+        }
+
+        /** Soft edges and blend modes. */
+        private fun finish(layer: Layer, brush: Brush) {
+            val blur = layer.num("blur").coerceIn(0f, 100f)
+            if (blur > 0) {
+                brush.maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+            val mode = when (layer.strings["blend"]) {
+                "screen" -> android.graphics.PorterDuff.Mode.SCREEN
+                "multiply" -> android.graphics.PorterDuff.Mode.MULTIPLY
+                "overlay" -> android.graphics.PorterDuff.Mode.OVERLAY
+                "add" -> android.graphics.PorterDuff.Mode.ADD
+                "lighten" -> android.graphics.PorterDuff.Mode.LIGHTEN
+                "darken" -> android.graphics.PorterDuff.Mode.DARKEN
+                else -> null
+            }
+            mode?.let { brush.xfermode = android.graphics.PorterDuffXfermode(it) }
+        }
+
+        /** A bright curved reflection over the top and a lit rim, like polished glass. */
+        private fun gloss(shape: Path, amount: Float) {
+            if (amount <= 0) return
+            val box = RectF().also { shape.computeBounds(it, true) }
+            fun white(a: Float) = ((a * amount).toInt().coerceIn(0, 255) shl 24) or 0xFFFFFF
+            val shine = Brush(Brush.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, box.top, 0f, box.centerY(), white(170f), white(15f), Shader.TileMode.CLAMP,
+                )
+            }
+            val rim = Brush(Brush.ANTI_ALIAS_FLAG).apply {
+                style = Brush.Style.STROKE
+                strokeWidth = 3f
+                shader = LinearGradient(
+                    box.left, box.top, box.right, box.bottom,
+                    intArrayOf(white(230f), white(20f), white(120f)), null, Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.save()
+            canvas.clipPath(shape)
+            canvas.drawOval(
+                box.left - box.width() * 0.2f, box.top - box.height() * 0.5f,
+                box.right + box.width() * 0.2f, box.top + box.height() * 0.48f, shine,
+            )
+            canvas.drawPath(shape, rim)
+            canvas.restore()
+        }
+
+        /** Frosted glass: blurs what the widget has already drawn under this shape. */
+        private fun backdrop(layer: Layer, shape: Path, box: RectF) {
+            val radius = layer.num("backdropBlur").coerceIn(0f, 60f)
+            if (radius <= 0 || ++blurred > 6) return
+            val x0 = (left + box.left * scale).toInt().coerceIn(0, bitmap.width - 1)
+            val y0 = (top + box.top * scale).toInt().coerceIn(0, bitmap.height - 1)
+            val x1 = (left + box.right * scale).toInt().coerceIn(x0 + 1, bitmap.width)
+            val y1 = (top + box.bottom * scale).toInt().coerceIn(y0 + 1, bitmap.height)
+            // Blurring a quarter-size copy is much cheaper and looks the same.
+            val w = ((x1 - x0) / 4).coerceAtLeast(1)
+            val h = ((y1 - y0) / 4).coerceAtLeast(1)
+            val part = Bitmap.createBitmap(bitmap, x0, y0, x1 - x0, y1 - y0)
+            val small = Bitmap.createScaledBitmap(part, w, h, true)
+            val pixels = IntArray(w * h)
+            small.getPixels(pixels, 0, w, 0, 0, w, h)
+            Blur.box(pixels, w, h, (radius * scale / 4).toInt().coerceAtLeast(1))
+            val soft = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+            canvas.save()
+            canvas.clipPath(shape)
+            val target = RectF(
+                (x0 - left) / scale, (y0 - top) / scale, (x1 - left) / scale, (y1 - top) / scale,
+            )
+            canvas.drawBitmap(soft, null, target, Brush(Brush.FILTER_BITMAP_FLAG))
+            canvas.restore()
+        }
+
+        /** Liquid filling the box up to "value" percent, with a wavy surface. */
+        private fun wave(layer: Layer, box: RectF, radius: Float): Path {
+            val level = box.bottom - box.height() * layer.num("value", 50f).coerceIn(0f, 100f) / 100
+            val height = layer.num("amplitude", 6f).coerceIn(0f, 100f)
+            val count = layer.num("waves", 1.5f).coerceIn(0f, 10f)
+            val phase = layer.num("phase") / 360
+            val water = Path()
+            water.moveTo(box.left, box.bottom)
+            for (n in 0..60) {
+                val t = n / 60f
+                val y = level + height * sin((t * count + phase) * 2 * Math.PI).toFloat()
+                water.lineTo(box.left + box.width() * t, y)
+            }
+            water.lineTo(box.right, box.bottom)
+            water.close()
+            val glass = Path().apply { addRoundRect(box, radius, radius, Path.Direction.CW) }
+            water.op(glass, Path.Op.INTERSECT)
+            return water
+        }
+
+        /** A regular polygon, or a star when "inner" is set. */
+        private fun polygon(layer: Layer, box: RectF): Path {
+            val sides = layer.num("sides", 6f).toInt().coerceIn(3, 60)
+            val inner = layer.num("inner").coerceIn(0f, 1f)
+            val points = if (inner > 0) sides * 2 else sides
+            val outer = min(box.width(), box.height()) / 2
+            val path = Path()
+            for (n in 0 until points) {
+                val r = if (inner > 0 && n % 2 == 1) outer * inner else outer
+                val a = 2 * Math.PI * n / points - Math.PI / 2
+                val x = box.centerX() + r * cos(a).toFloat()
+                val y = box.centerY() + r * sin(a).toFloat()
+                if (n == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            return path
         }
 
         /** A soft light just inside the edge, like the rim of a pane of glass. */
@@ -377,8 +511,13 @@ object Renderer {
             }
 
         private fun shape(layer: Layer, box: RectF, alpha: Float, draw: (Brush) -> Unit) {
-            layer.fill?.let { draw(brush(solve(it, box), box, alpha).also { b -> shadow(layer, b) }) }
-            layer.stroke?.let { draw(stroke(layer, it, box, alpha)) }
+            layer.fill?.let {
+                draw(brush(solve(it, box), box, alpha).also { b ->
+                    shadow(layer, b)
+                    finish(layer, b)
+                })
+            }
+            layer.stroke?.let { draw(stroke(layer, it, box, alpha).also { b -> finish(layer, b) }) }
         }
 
         // Shadow sizes are in pixels on a scaled canvas, so scale them by hand.

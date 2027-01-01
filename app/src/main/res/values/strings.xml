@@ -17,7 +17,7 @@
     <string name="delete">Delete</string>
     <string name="delete_widget">Delete %1$s?</string>
     <string name="back">← Back</string>
-    <string name="edit_code">← Edit code</string>
+    <string name="edit_code">Edit code</string>
     <string name="step_copy">Make it with your AI</string>
     <string name="step_describe">Copy the prompt, describe your widget, then paste the code it gives you.</string>
     <string name="step_paste">3. Paste the code</string>
@@ -48,4 +48,5 @@
     <string name="file_failed">Couldn\'t read or write that file.</string>
     <string name="customize">Customize</string>
     <string name="allow_calendar">Allow calendar access</string>
+    <string name="share_short">Share</string>
 </resources>

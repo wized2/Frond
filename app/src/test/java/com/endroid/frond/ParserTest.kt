@@ -28,7 +28,7 @@ class ParserTest {
     @Test
     fun templatesAndPromptParse() {
         Templates.all.forEach { Parser.parse(it) }
-        val prompt = File("../docs/PROMPT.md").readText()
+        val prompt = File("../docs/frond-widget/SKILL.md").readText()
         Parser.parse(prompt.substringAfter("## Example").substringAfter("```json").substringBefore("```"))
     }
 
