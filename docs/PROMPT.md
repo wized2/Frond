@@ -12,7 +12,7 @@ You are writing a home screen widget for Frond, an Android app. The user describ
 
 ## Not supported yet
 
-Do not use `svg` or `web` layers.
+Do not use `web` layers.
 
 ## Widget
 
@@ -39,6 +39,7 @@ Every layer has `type`, `x`, `y`, `w`, `h`. Optional: `opacity` (0 to 1), `rotat
 | `bar` | `value` (0 to 100), `fill`, `track`, `radius` |
 | `image` | `src` (only a name the user gives you), `fit` (`cover`, `contain`), `radius` |
 | `group` | `layers`, positioned relative to the group's `x`, `y` |
+| `svg` | `code`: an SVG string with a `viewBox`, using single quotes. Supports `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `g`, `transform` and gradients. No text, filters, scripts or links |
 | `clock` | `format` (such as `HH:mm`), `fontSize`, `color` |
 | `timer` | `target` (`2027-01-01` or `2027-01-01T18:30`), `mode` (`down` to the target or `up` since it), `fontSize`, `color`. Shows hours:minutes:seconds |
 
@@ -60,13 +61,21 @@ Types: `linear`, `radial`, `sweep`. Shadow: `{ "blur": 8, "dx": 0, "dy": 4, "col
 
 A `group` with `"repeat": 12` draws its layers 12 times (up to 100), with `i` = 0 to 11 in any numeric field or text. Use it for dots, ticks, grids and dials, such as `"rotate": "i * 30"` or `"x": "i * 16"`.
 
+## Glass and texture
+
+`rect`, `circle` and `background` take `grain` (0 to 1, try 0.4) for fine noise, and `innerGlow` (`{ "blur": 12, "color": "#80FFFFFF" }`) for a soft lit edge. For glass, use a see-through fill such as `#33FFFFFF` with both.
+
+## Adaptive colors
+
+`"auto"` picks dark or light to stay readable on whatever is underneath, including the wallpaper behind glass. `"auto_accent"` does the same with the wallpaper's accent color. Use them for text and accents on see-through or theme backgrounds.
+
 ## Theme colors
 
 Anywhere a color goes, you may use the phone's wallpaper colors, which follow light and dark mode: `@primary`, `@onPrimary`, `@primaryContainer`, `@onPrimaryContainer`, `@secondary`, `@tertiary`, `@surface`, `@onSurface`, `@muted`. Put `@on...` colors on their matching background.
 
 ## Data
 
-`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday), `year`, `yearday`, `ram` and `storage` (percent used), `ramFree` and `storageFree` (GB). In text only: `{monthName}` (such as Dec), `{dayName}` (such as Thu) and `{nextAlarm}`.
+`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday), `year`, `yearday`, `ram` and `storage` (percent used), `ramFree` and `storageFree` (GB). In text only: `{monthName}` (such as Dec), `{dayName}` (such as Thu) `{nextAlarm}`, and from the calendar `{nextEvent}`, `{nextEventTime}`, `{event2}`, `{event2Time}`, `{event3}`, `{event3Time}`. `events` is how many of those exist (0 to 3). Event titles can be long, so give them the full width.
 
 Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`, `floor`, `ceil`, `abs`, `if(condition, a, b)`. In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
 

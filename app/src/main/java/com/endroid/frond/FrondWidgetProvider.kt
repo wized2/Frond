@@ -12,6 +12,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.AlarmClock
@@ -64,6 +65,7 @@ open class FrondWidgetProvider : AppWidgetProvider() {
     companion object {
         private const val ACTION_REFRESH = "com.endroid.frond.REFRESH"
         private const val JOB_ID = 1
+        const val THEME_JOB = 2
 
         fun ids(context: Context): IntArray {
             val manager = AppWidgetManager.getInstance(context)
@@ -84,8 +86,21 @@ open class FrondWidgetProvider : AppWidgetProvider() {
             ids(context).forEach { update(context, manager, it) }
         }
 
+        /** Redraws soon after the wallpaper colors change (Android 12+). */
+        fun watchTheme(context: Context) {
+            if (Build.VERSION.SDK_INT < 31) return
+            val uri = Uri.parse("content://settings/secure/theme_customization_overlay_packages")
+            context.getSystemService(JobScheduler::class.java).schedule(
+                JobInfo.Builder(THEME_JOB, ComponentName(context, RefreshJob::class.java))
+                    .addTriggerContentUri(JobInfo.TriggerContentUri(uri, 0))
+                    .setTriggerContentMaxDelay(5000)
+                    .build(),
+            )
+        }
+
         private fun schedule(context: Context) {
             val jobs = context.getSystemService(JobScheduler::class.java)
+            watchTheme(context)
             if (jobs.getPendingJob(JOB_ID) != null) return
             val service = ComponentName(context, RefreshJob::class.java)
             jobs.schedule(JobInfo.Builder(JOB_ID, service).setPeriodic(15 * 60 * 1000L).build())
@@ -162,7 +177,7 @@ open class FrondWidgetProvider : AppWidgetProvider() {
                     }
                     val size = layer.numbers["fontSize"]?.eval(emptyMap())?.toFloat() ?: 32f
                     setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_PX, size * zone.scale * stretch)
-                    layer.strings["color"]?.let { setTextColor(view, Parser.color(it, Theme.colors(context))) }
+                    zone.color?.let { setTextColor(view, it) }
                 }
             }
             rendered.taps.forEachIndexed { n, zone ->
@@ -205,6 +220,10 @@ class StripWidgetProvider : FrondWidgetProvider()
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         FrondWidgetProvider.updateAll(this)
+        // A content trigger only fires once, so arm it again.
+        if (params.jobId == FrondWidgetProvider.THEME_JOB && FrondWidgetProvider.ids(this).isNotEmpty()) {
+            FrondWidgetProvider.watchTheme(this)
+        }
         return false
     }
 

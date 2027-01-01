@@ -11,7 +11,7 @@ fun interface Expr {
     companion object {
         val VALUES = setOf(
             "battery", "charging", "hour", "minute", "day", "month", "weekday",
-            "year", "yearday", "ram", "ramFree", "storage", "storageFree", "i",
+            "year", "yearday", "ram", "ramFree", "storage", "storageFree", "i", "events",
         )
 
         fun parse(source: String): Expr = ExprParser(source).parse()

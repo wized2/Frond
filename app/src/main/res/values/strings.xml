@@ -10,7 +10,7 @@
     <string name="updated">Widget updated</string>
     <string name="pin_unsupported">This launcher can\'t add widgets from an app. Add Frond from the widget picker, then tap it.</string>
     <string name="empty_widgets">No widgets yet. Grow your first one.</string>
-    <string name="your_widgets">Your widgets</string>
+    <string name="your_widgets">My widgets</string>
     <string name="new_widget">New widget</string>
     <string name="edit_widget">Edit widget</string>
     <string name="broken_widget">Needs fixing</string>
@@ -18,8 +18,8 @@
     <string name="delete_widget">Delete %1$s?</string>
     <string name="back">← Back</string>
     <string name="edit_code">← Edit code</string>
-    <string name="step_copy">1. Copy the prompt</string>
-    <string name="step_describe">2. Give it to your AI and describe your widget. Use the full prompt if your AI can\'t open links.</string>
+    <string name="step_copy">Make it with your AI</string>
+    <string name="step_describe">Copy the prompt, describe your widget, then paste the code it gives you.</string>
     <string name="step_paste">3. Paste the code</string>
     <string name="copy_full_prompt">Copy full prompt</string>
     <string name="images">Images</string>
@@ -31,7 +31,7 @@
     <string name="apply_widget">Apply to this widget</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
-    <string name="templates">Start from a template</string>
+    <string name="templates">Templates</string>
     <string name="share">Share code</string>
     <string name="duplicate">Duplicate</string>
     <string name="edit">Edit</string>
@@ -40,4 +40,12 @@
     <string name="paste_preview">Paste and preview</string>
     <string name="clipboard_empty">Nothing to paste yet. Copy the code from your AI first.</string>
     <string name="widget_description">A widget designed by your own AI.</string>
+    <string name="import_widgets">Import widgets</string>
+    <string name="export_widgets">Export widgets</string>
+    <string name="nothing_to_export">Save a widget first.</string>
+    <string name="exported">Widgets exported</string>
+    <string name="imported">Imported %1$d</string>
+    <string name="file_failed">Couldn\'t read or write that file.</string>
+    <string name="customize">Customize</string>
+    <string name="allow_calendar">Allow calendar access</string>
 </resources>

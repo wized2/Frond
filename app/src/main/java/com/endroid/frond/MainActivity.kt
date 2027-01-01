@@ -1,5 +1,6 @@
 package com.endroid.frond
 
+import android.Manifest
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
@@ -9,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -28,7 +30,9 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputLayout
+import org.json.JSONArray
 import com.google.android.material.R as M
 
 /** Three screens: saved widgets and templates, paste code, preview. */
@@ -40,6 +44,8 @@ class MainActivity : AppCompatActivity() {
     private var editing: String? = null
     /** Typed code that isn't saved yet, so leaving the preview doesn't lose it. */
     private var draft = ""
+    /** Home tab: 0 is the user's widgets, 1 is templates. */
+    private var tab = -1
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var field: TextInputLayout? = null
 
@@ -57,6 +63,7 @@ class MainActivity : AppCompatActivity() {
             code = savedInstanceState.getString("code", "")
             editing = savedInstanceState.getString("editing")
             draft = savedInstanceState.getString("draft", "")
+            tab = savedInstanceState.getInt("tab", -1)
         } else if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             code = Store.get(this, widgetId).orEmpty()
             screen = Screen.CREATE
@@ -95,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         outState.putString("code", code)
         outState.putString("editing", editing)
         outState.putString("draft", draft)
+        outState.putInt("tab", tab)
     }
 
     override fun onResume() {
@@ -138,6 +146,16 @@ class MainActivity : AppCompatActivity() {
                 setNavigationOnClickListener { goBack() }
             }
         }
+        if (next == Screen.HOME) {
+            bar.menu.add(R.string.import_widgets).setOnMenuItemClickListener {
+                importWidgets()
+                true
+            }
+            bar.menu.add(R.string.export_widgets).setOnMenuItemClickListener {
+                exportWidgets()
+                true
+            }
+        }
         when (next) {
             Screen.HOME -> home(column)
             Screen.CREATE -> create(column)
@@ -167,6 +185,8 @@ class MainActivity : AppCompatActivity() {
             root.addView(fab, params)
         }
         setContentView(root)
+        column.alpha = 0f
+        column.animate().alpha(1f).setDuration(180)
     }
 
     private fun open(next: String, id: String?, to: Screen) {
@@ -215,13 +235,29 @@ class MainActivity : AppCompatActivity() {
 
     private fun home(column: LinearLayout) {
         val saved = Library.all(this)
-        column.add(text(getString(R.string.your_widgets), M.style.TextAppearance_Material3_TitleMedium), 0)
-        if (saved.isEmpty()) {
-            column.add(card(text(getString(R.string.empty_widgets), M.style.TextAppearance_Material3_BodyLarge)))
+        if (tab < 0) tab = if (saved.isEmpty()) 1 else 0
+        val tabs = TabLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            addTab(newTab().setText(R.string.your_widgets), tab == 0)
+            addTab(newTab().setText(R.string.templates), tab == 1)
+            addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(selected: TabLayout.Tab) {
+                    tab = selected.position
+                    // Rebuild after the tab has finished selecting.
+                    post { show(Screen.HOME) }
+                }
+                override fun onTabUnselected(other: TabLayout.Tab) = Unit
+                override fun onTabReselected(same: TabLayout.Tab) = Unit
+            })
         }
-        grid(column, saved.map { it.first to it.second })
-        column.add(text(getString(R.string.templates), M.style.TextAppearance_Material3_TitleMedium), 24)
-        grid(column, Templates.all.map { null to it })
+        column.add(tabs, 0)
+        if (tab == 1) {
+            grid(column, Templates.all.map { null to it })
+        } else if (saved.isEmpty()) {
+            column.add(card(text(getString(R.string.empty_widgets), M.style.TextAppearance_Material3_BodyLarge)))
+        } else {
+            grid(column, saved.map { it.first to it.second })
+        }
     }
 
     private fun grid(column: LinearLayout, items: List<Pair<String?, String>>) {
@@ -305,66 +341,60 @@ class MainActivity : AppCompatActivity() {
         column.add(
             card(
                 text(getString(R.string.step_copy), M.style.TextAppearance_Material3_TitleMedium),
+                text(getString(R.string.step_describe), M.style.TextAppearance_Material3_BodyMedium),
                 button(R.layout.button_tonal, R.string.copy_prompt, R.drawable.ic_copy) {
                     copy(getString(R.string.prompt_url))
                 },
                 button(R.layout.button_text, R.string.copy_full_prompt, R.drawable.ic_copy) { copy(fullPrompt()) },
-                text(getString(R.string.step_describe), M.style.TextAppearance_Material3_BodyMedium),
             ),
             0,
         )
+        // One tap from the AI app's "copy" to a preview.
+        column.add(button(R.layout.button_filled, R.string.paste_preview, R.drawable.ic_paste) { paste() }, 16)
+
         val input = layoutInflater.inflate(R.layout.field_code, column, false) as TextInputLayout
         input.editText?.setText(code)
         field = input
         column.add(input, 16)
-        // One tap from the AI app's "copy" to a preview.
         column.add(
-            button(R.layout.button_tonal, R.string.paste_preview, R.drawable.ic_paste) {
-                val clip = getSystemService(ClipboardManager::class.java).primaryClip
-                val pasted = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
-                if (pasted.isNullOrBlank()) {
-                    toast(R.string.clipboard_empty)
-                } else {
-                    code = pasted
-                    if (editing == null) draft = code
-                    show(Screen.PREVIEW)
-                }
-            },
-            8,
-        )
-
-        val names = Images.names(this)
-        val pictures = mutableListOf<View>(
-            text(getString(R.string.images), M.style.TextAppearance_Material3_TitleMedium),
-        )
-        names.forEach { name ->
-            pictures += button(R.layout.button_text, R.string.images, R.drawable.ic_image) { copy(name) }.apply {
-                text = name
-                setOnLongClickListener {
-                    confirmDelete(name) {
-                        keepInput()
-                        Images.remove(context, name)
-                        FrondWidgetProvider.updateAll(context)
-                        show(Screen.CREATE)
-                    }
-                    true
-                }
-            }
-        }
-        if (names.isNotEmpty()) {
-            pictures += text(getString(R.string.images_hint), M.style.TextAppearance_Material3_BodySmall)
-        }
-        pictures += button(R.layout.button_tonal, R.string.add_image, R.drawable.ic_add) { pickImage() }
-        column.add(card(*pictures.toTypedArray()), 16)
-
-        column.add(
-            button(R.layout.button_filled, R.string.preview, R.drawable.ic_eye) {
+            button(R.layout.button_tonal, R.string.preview, R.drawable.ic_eye) {
                 keepInput()
                 if (editing == null) draft = code
                 show(Screen.PREVIEW)
             },
-            24,
+            8,
         )
+
+        Images.names(this).forEach { name ->
+            column.add(
+                button(R.layout.button_text, R.string.images, R.drawable.ic_image) { copy(name) }.apply {
+                    text = name
+                    setOnLongClickListener {
+                        confirmDelete(name) {
+                            keepInput()
+                            Images.remove(context, name)
+                            FrondWidgetProvider.updateAll(context)
+                            show(Screen.CREATE)
+                        }
+                        true
+                    }
+                },
+                0,
+            )
+        }
+        column.add(button(R.layout.button_text, R.string.add_image, R.drawable.ic_image) { pickImage() }, 8)
+    }
+
+    private fun paste() {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip
+        val pasted = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        if (pasted.isNullOrBlank()) {
+            toast(R.string.clipboard_empty)
+            return
+        }
+        code = pasted
+        if (editing == null) draft = code
+        show(Screen.PREVIEW)
     }
 
     private fun preview(column: LinearLayout) {
@@ -389,27 +419,120 @@ class MainActivity : AppCompatActivity() {
                 0,
             )
             column.add(button(R.layout.button_filled, R.string.copy_error, R.drawable.ic_copy) { copy(message) }, 24)
+            column.add(button(R.layout.button_text, R.string.edit, R.drawable.ic_edit) { show(Screen.CREATE) }, 8)
             return
         }
-        column.add(card(art, text(name, M.style.TextAppearance_Material3_LabelLarge)), 0)
+        column.add(card(art, text(name, M.style.TextAppearance_Material3_TitleMedium)), 0)
+        if (needsCalendar()) {
+            column.add(
+                button(R.layout.button_tonal, R.string.allow_calendar, R.drawable.ic_eye) {
+                    requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), CALENDAR)
+                },
+                12,
+            )
+        }
 
         val placed = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && widgetId in FrondWidgetProvider.ids(this)
         val label = if (placed) R.string.apply_widget else R.string.add_widget
-        column.add(button(R.layout.button_filled, label, R.drawable.ic_add) { addWidget() }, 24)
-        column.add(
-            button(R.layout.button_tonal, R.string.edit, R.drawable.ic_edit) { show(Screen.CREATE) },
-            8,
-        )
-        column.add(
+        column.add(button(R.layout.button_filled, label, R.drawable.ic_add) { addWidget() }, 20)
+        row(
+            column,
+            button(R.layout.button_tonal, R.string.customize, R.drawable.ic_edit) {
+                Customize(this, code) {
+                    code = it
+                    if (editing == null) draft = it
+                    show(Screen.PREVIEW)
+                }.show()
+            },
             button(R.layout.button_tonal, R.string.save, R.drawable.ic_save) {
                 draft = ""
                 editing = Library.save(this, editing, code)
                 toast(R.string.saved)
+                tab = 0
                 show(Screen.HOME)
             },
-            8,
         )
-        column.add(button(R.layout.button_text, R.string.share, R.drawable.ic_share) { share(code) }, 8)
+        row(
+            column,
+            button(R.layout.button_text, R.string.edit_code, R.drawable.ic_edit) { show(Screen.CREATE) },
+            button(R.layout.button_text, R.string.share, R.drawable.ic_share) { share(code) },
+        )
+    }
+
+    private fun row(column: LinearLayout, first: View, second: View) {
+        val row = LinearLayout(this)
+        row.addView(first, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val params = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        params.leftMargin = dp(8)
+        row.addView(second, params)
+        column.add(row, 8)
+    }
+
+    private fun needsCalendar() =
+        !Agenda.allowed(this) && Regex("\\{(nextEvent|event[23]|events)|\\bevents\\b *[<>=!]").containsMatchIn(code)
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode != CALENDAR) return
+        FrondWidgetProvider.updateAll(this)
+        show(screen)
+    }
+
+    private fun exportWidgets() {
+        if (Library.all(this).isEmpty()) {
+            toast(R.string.nothing_to_export)
+            return
+        }
+        val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, "frond-widgets.json")
+        @Suppress("DEPRECATION")
+        startActivityForResult(create, EXPORT)
+    }
+
+    private fun importWidgets() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        @Suppress("DEPRECATION")
+        startActivityForResult(pick, IMPORT)
+    }
+
+    private fun writeExport(uri: Uri) {
+        val all = JSONArray(Library.all(this).map { it.second })
+        val done = runCatching {
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(all.toString(2).toByteArray()) }
+        }.isSuccess
+        toast(if (done) R.string.exported else R.string.file_failed)
+    }
+
+    /** Takes an export file or a single widget. Anything that doesn't draw is skipped. */
+    private fun readImport(uri: Uri) {
+        val content = runCatching {
+            contentResolver.openInputStream(uri)!!.use { stream ->
+                val buffer = CharArray(2_000_000)
+                val reader = stream.reader()
+                var size = 0
+                while (size < buffer.size) {
+                    val read = reader.read(buffer, size, buffer.size - size)
+                    if (read < 0) break
+                    size += read
+                }
+                String(buffer, 0, size)
+            }
+        }.getOrNull()
+        val codes = content?.let { value ->
+            runCatching { JSONArray(value).let { a -> List(a.length()) { a.getString(it) } } }
+                .getOrDefault(listOf(value))
+        }.orEmpty()
+        val good = codes.take(200).filter { runCatching { Parser.parse(it) }.isSuccess }
+        good.forEach { Library.save(this, null, it) }
+        if (good.isEmpty()) {
+            toast(R.string.file_failed)
+        } else {
+            Toast.makeText(this, getString(R.string.imported, good.size), Toast.LENGTH_SHORT).show()
+            tab = 0
+            show(Screen.HOME)
+        }
     }
 
     private fun images(): (String) -> Bitmap? = { Images.load(this, it) }
@@ -436,9 +559,15 @@ class MainActivity : AppCompatActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
-        if (requestCode != PICK_IMAGE || resultCode != RESULT_OK || uri == null) return
-        if (Images.add(this, uri) == null) toast(R.string.image_failed)
-        show(Screen.CREATE)
+        if (resultCode != RESULT_OK || uri == null) return
+        when (requestCode) {
+            EXPORT -> writeExport(uri)
+            IMPORT -> readImport(uri)
+            PICK_IMAGE -> {
+                if (Images.add(this, uri) == null) toast(R.string.image_failed)
+                show(Screen.CREATE)
+            }
+        }
     }
 
     private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
@@ -472,6 +601,9 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val PICK_IMAGE = 1
+        const val EXPORT = 2
+        const val IMPORT = 3
+        const val CALENDAR = 4
     }
 }
 

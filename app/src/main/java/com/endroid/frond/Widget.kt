@@ -11,6 +11,8 @@ class Widget(
     val rows: Int,
     val background: Paint?,
     val radius: Float,
+    val grain: Float,
+    val glow: Shadow?,
     val layers: List<Layer>,
 )
 
@@ -22,6 +24,7 @@ class Shadow(val blur: Float, val dx: Float, val dy: Float, val color: Int)
 class Tap(val action: String, val target: String)
 
 class Layer(
+    val glow: Shadow?,
     val dash: FloatArray?,
     val until: Long,
     val type: String,
@@ -40,14 +43,17 @@ object Parser {
     private const val MAX_BYTES = 64 * 1024
     private const val MAX_LAYERS = 200
     private const val MAX_DEPTH = 4
-    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock", "timer", "image")
-    private val LATER = setOf("svg", "web")
+    private val TYPES = setOf("rect", "circle", "arc", "line", "path", "text", "bar", "group", "clock", "timer", "image", "svg")
+    private val LATER = setOf("web")
     private val NUMBERS = listOf(
         "x", "y", "w", "h", "x2", "y2", "start", "sweep", "strokeWidth", "fontSize", "weight",
-        "value", "radius", "opacity", "rotate", "visible", "repeat", "maxLines", "letterSpacing", "italic",
+        "value", "radius", "opacity", "rotate", "visible", "repeat", "maxLines", "letterSpacing", "italic", "grain",
     )
-    private val NAMES = setOf("monthName", "dayName", "nextAlarm")
-    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit", "mode", "target")
+    private val NAMES = setOf(
+        "monthName", "dayName", "nextAlarm", "nextEvent", "nextEventTime",
+        "event2", "event2Time", "event3", "event3Time",
+    )
+    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit", "mode", "target", "code")
 
     /** Theme color names usable instead of hex, with fallbacks for tests and old Android. */
     val DEFAULT_THEME = mapOf(
@@ -83,6 +89,8 @@ object Parser {
             rows = (size?.optInt("rows", 2) ?: 2).coerceIn(1, 8),
             background = bg?.let { wrap("Background") { paint(it.opt("fill")) } },
             radius = bg?.optDouble("radius", 0.0)?.toFloat() ?: 0f,
+            grain = bg?.optDouble("grain", 0.0)?.toFloat()?.coerceIn(0f, 1f) ?: 0f,
+            glow = bg?.optJSONObject("innerGlow")?.let { wrap("Background") { shadow(it, "#66FFFFFF") } },
             layers = layers(root.optJSONArray("layers"), 1, count),
         )
     }
@@ -112,6 +120,12 @@ object Parser {
 
     private fun layer(type: String, o: JSONObject, children: List<Layer>): Layer {
         val numbers = NUMBERS.filter { o.has(it) }.associateWith { number(it, o.get(it)) }
+        if (type == "svg") {
+            val svg = o.optString("code")
+            if (!svg.contains("<svg") || svg.length > 32 * 1024 || svg.contains("<!")) {
+                throw FrondError("\"code\" must be an <svg> string under 32 KB without <! declarations.")
+            }
+        }
         if (type == "image" && o.optString("src").isEmpty()) throw FrondError("needs \"src\".")
         val dash = o.optJSONArray("dash")?.let { a ->
             if (a.length() !in 2..8 || a.length() % 2 != 0) throw FrondError("\"dash\" needs pairs of lengths.")
@@ -126,19 +140,20 @@ object Parser {
             fill = paint(o.opt("fill")),
             stroke = paint(o.opt("stroke")),
             track = paint(o.opt("track")),
-            shadow = o.optJSONObject("shadow")?.let {
-                Shadow(
-                    it.optDouble("blur", 0.0).toFloat().coerceIn(0f, 100f),
-                    it.optDouble("dx", 0.0).toFloat(),
-                    it.optDouble("dy", 0.0).toFloat(),
-                    color(it.optString("color", "#66000000")),
-                )
-            },
+            shadow = o.optJSONObject("shadow")?.let { shadow(it, "#66000000") },
+            glow = o.optJSONObject("innerGlow")?.let { shadow(it, "#66FFFFFF") },
             text = if (type == "text") template(o.optString("text")) else emptyList(),
             tap = o.optJSONObject("tap")?.let { tap(it) },
             children = children,
         )
     }
+
+    private fun shadow(o: JSONObject, fallback: String) = Shadow(
+        o.optDouble("blur", 8.0).toFloat().coerceIn(0f, 100f),
+        o.optDouble("dx", 0.0).toFloat(),
+        o.optDouble("dy", 0.0).toFloat(),
+        color(o.optString("color", fallback)),
+    )
 
     private fun number(key: String, value: Any): Expr = when (value) {
         is Number -> value.toDouble().let { n -> Expr { n } }
@@ -176,6 +191,9 @@ object Parser {
 
     private fun paint(value: Any?): Paint? = when (value) {
         null -> null
+        // Resolved while drawing, from what is underneath.
+        "auto", "auto_on_glass" -> Paint("auto", 0f, intArrayOf(-1))
+        "auto_accent" -> Paint("accent", 0f, intArrayOf(-1))
         is String -> Paint("solid", 0f, intArrayOf(color(value)))
         is JSONObject -> {
             val type = value.optString("type", "linear")
@@ -201,6 +219,7 @@ object Parser {
     }
 
     fun color(s: String, colors: Map<String, Int> = theme): Int {
+        if (s == "auto" || s == "auto_on_glass" || s == "auto_accent") return -1
         if (s.startsWith("@")) {
             return colors[s.substring(1)] ?: throw FrondError("unknown theme color \"$s\".")
         }

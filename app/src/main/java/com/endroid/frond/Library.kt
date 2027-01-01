@@ -20,7 +20,8 @@ object Library {
     /** Saves the code and returns its id. Placed widgets that showed the old code follow the edit. */
     fun save(context: Context, id: String?, code: String): String {
         val key = id ?: all(context).firstOrNull { it.second == code }?.first
-            ?: System.currentTimeMillis().toString()
+            ?: generateSequence(System.currentTimeMillis()) { it + 1 }.map { it.toString() }
+                .first { get(context, it) == null }
         val old = get(context, key)
         prefs(context).edit().putString(key, code).apply()
         if (old != null && old != code) {
