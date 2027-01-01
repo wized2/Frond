@@ -317,6 +317,21 @@ class MainActivity : AppCompatActivity() {
         input.editText?.setText(code)
         field = input
         column.add(input, 16)
+        // One tap from the AI app's "copy" to a preview.
+        column.add(
+            button(R.layout.button_tonal, R.string.paste_preview, R.drawable.ic_paste) {
+                val clip = getSystemService(ClipboardManager::class.java).primaryClip
+                val pasted = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+                if (pasted.isNullOrBlank()) {
+                    toast(R.string.clipboard_empty)
+                } else {
+                    code = pasted
+                    if (editing == null) draft = code
+                    show(Screen.PREVIEW)
+                }
+            },
+            8,
+        )
 
         val names = Images.names(this)
         val pictures = mutableListOf<View>(

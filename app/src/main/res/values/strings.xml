@@ -37,4 +37,7 @@
     <string name="edit">Edit</string>
     <string name="widget_wide">Frond wide (4 × 2)</string>
     <string name="widget_strip">Frond strip (4 × 1)</string>
+    <string name="paste_preview">Paste and preview</string>
+    <string name="clipboard_empty">Nothing to paste yet. Copy the code from your AI first.</string>
+    <string name="widget_description">A widget designed by your own AI.</string>
 </resources>

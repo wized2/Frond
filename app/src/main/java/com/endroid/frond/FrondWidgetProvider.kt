@@ -1,5 +1,6 @@
 package com.endroid.frond
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobParameters
@@ -38,6 +39,7 @@ open class FrondWidgetProvider : AppWidgetProvider() {
         when (intent.action) {
             ACTION_REFRESH, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_LOCALE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED,
             -> updateAll(context)
             else -> super.onReceive(context, intent)
         }
