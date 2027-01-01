@@ -35,4 +35,6 @@
     <string name="share">Share code</string>
     <string name="duplicate">Duplicate</string>
     <string name="edit">Edit</string>
+    <string name="widget_wide">Frond wide (4 × 2)</string>
+    <string name="widget_strip">Frond strip (4 × 1)</string>
 </resources>

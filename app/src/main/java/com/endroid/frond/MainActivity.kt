@@ -452,7 +452,7 @@ class MainActivity : AppCompatActivity() {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val done = PendingIntent.getBroadcast(this, 0, Intent(this, PinReceiver::class.java), flags)
-        manager.requestPinAppWidget(ComponentName(this, FrondWidgetProvider::class.java), null, done)
+        manager.requestPinAppWidget(ComponentName(this, FrondWidgetProvider.providerFor(Parser.parse(code, Theme.colors(this)))), null, done)
     }
 
     private companion object {

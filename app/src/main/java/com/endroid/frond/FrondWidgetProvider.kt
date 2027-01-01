@@ -33,7 +33,7 @@ object Store {
  * broadcasts can't be declared in the manifest, and periodic jobs run at most every 15 minutes.
  * Exact time needs a clock layer, which Android updates itself.
  */
-class FrondWidgetProvider : AppWidgetProvider() {
+open class FrondWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_REFRESH, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
@@ -55,15 +55,27 @@ class FrondWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, ids: IntArray) = ids.forEach { Store.remove(context, it) }
 
     override fun onDisabled(context: Context) {
-        context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+        // Another widget size may still be on screen.
+        if (ids(context).isEmpty()) context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
     }
 
     companion object {
         private const val ACTION_REFRESH = "com.endroid.frond.REFRESH"
         private const val JOB_ID = 1
 
-        fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
-            .getAppWidgetIds(ComponentName(context, FrondWidgetProvider::class.java))
+        fun ids(context: Context): IntArray {
+            val manager = AppWidgetManager.getInstance(context)
+            return listOf(
+                FrondWidgetProvider::class.java, WideWidgetProvider::class.java, StripWidgetProvider::class.java,
+            ).flatMap { manager.getAppWidgetIds(ComponentName(context, it)).asList() }.toIntArray()
+        }
+
+        /** Launchers take a pinned widget's size from its provider, so pick the closest one. */
+        fun providerFor(widget: Widget): Class<out FrondWidgetProvider> = when {
+            widget.cols < 3 -> FrondWidgetProvider::class.java
+            widget.rows < 2 -> StripWidgetProvider::class.java
+            else -> WideWidgetProvider::class.java
+        }
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -182,6 +194,10 @@ class FrondWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+class WideWidgetProvider : FrondWidgetProvider()
+
+class StripWidgetProvider : FrondWidgetProvider()
 
 /** Redraws for battery and date changes. */
 class RefreshJob : JobService() {

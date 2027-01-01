@@ -2,5 +2,8 @@
     <style name="Theme.Frond" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">#3F5AA9</item>
         <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
     </style>
 </resources>
