@@ -36,8 +36,8 @@ jobs:
       contents: write
     env:
       IS_RELEASE: ${{ github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') }}
-      # Pushes to beta sign the beta APK (com.endroid.frond.beta) with the separate beta key.
-      IS_BETA_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/beta' }}
+      # Pushes and manual runs on beta sign the beta APK (com.endroid.frond.beta) with the separate beta key.
+      IS_BETA_PUSH: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/beta' }}
     steps:
       - uses: actions/checkout@v4
 
