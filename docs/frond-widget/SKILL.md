@@ -108,7 +108,7 @@ Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - *
 
 ## Limits
 
-No animation, scrolling, typing, internet data, weather or calendar. Up to 200 layers, 64 KB and groups 4 deep.
+No animation, scrolling, typing, internet data or weather. Up to 200 layers, 64 KB and groups 4 deep.
 
 ## Colors
 
