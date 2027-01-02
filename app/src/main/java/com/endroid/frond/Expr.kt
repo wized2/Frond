@@ -12,7 +12,7 @@ fun interface Expr {
         val VALUES = setOf(
             "battery", "charging", "hour", "minute", "day", "month", "weekday",
             "year", "yearday", "ram", "ramFree", "storage", "storageFree", "i", "events",
-            "daysInMonth", "week", "dayProgress", "yearProgress",
+            "daysInMonth", "week", "dayProgress", "yearProgress", "hour12",
         )
 
         fun parse(source: String): Expr = ExprParser(source).parse()
@@ -131,6 +131,20 @@ private class ExprParser(private val s: String) {
                     else -> { v -> kotlin.math.abs(v) }
                 }
                 Expr { f(a.eval(it)) }
+            }
+            "sin", "cos", "sqrt" -> {
+                val a = args(1)[0]
+                val f: (Double) -> Double = when (name) {
+                    // Degrees, like "sweep" and "rotate".
+                    "sin" -> { v -> kotlin.math.sin(Math.toRadians(v)) }
+                    "cos" -> { v -> kotlin.math.cos(Math.toRadians(v)) }
+                    else -> { v -> kotlin.math.sqrt(maxOf(v, 0.0)) }
+                }
+                Expr { f(a.eval(it)) }
+            }
+            "clamp" -> {
+                val (v, low, high) = args(3)
+                Expr { maxOf(low.eval(it), minOf(v.eval(it), high.eval(it))) }
             }
             "if" -> {
                 val (c, a, b) = args(3)

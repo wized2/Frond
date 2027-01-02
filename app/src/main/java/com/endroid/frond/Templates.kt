@@ -34,5 +34,26 @@ object Templates {
 {"type":"group","x":20,"y":38,"repeat":24,"layers":[
 {"type":"circle","x":"i * 15","y":0,"w":10,"h":24,"fill":"#33FFFFFF"},
 {"type":"circle","x":"i * 15","y":0,"w":10,"h":24,"fill":"#FFC857","visible":"i < hour"}]}]}""",
+        """{"frond":1,"name":"Greeting","size":{"cols":4,"rows":2},
+"background":{"fill":{"type":"linear","angle":135,"colors":["#FDEBD0","#F5B7B1"]},"radius":32},"layers":[
+{"type":"text","x":24,"y":28,"w":352,"h":56,"text":"{greeting}","fontSize":44,"weight":700,"fit":"shrink","fill":"#4A2C2A"},
+{"type":"text","x":24,"y":88,"w":352,"h":30,"text":"{dayLong}, {day} {monthLong}","fontSize":21,"fit":"shrink","fill":"#6E4B47"},
+{"type":"bar","x":24,"y":140,"w":352,"h":10,"value":"dayProgress","radius":5,"track":"#33000000","fill":"#C0563F"},
+{"type":"text","x":24,"y":158,"w":352,"h":22,"text":"{round(dayProgress)}% of today","case":"upper","fontSize":14,"letterSpacing":0.15,"fill":"#6E4B47"}]}""",
+        """{"frond":1,"name":"Sun dial","size":{"cols":2,"rows":2},
+"background":{"fill":"#14132B","radius":36},"layers":[
+{"type":"group","repeat":24,"layers":[
+{"type":"circle","x":"97 + 78 * sin(i * 15)","y":"97 - 78 * cos(i * 15)","w":6,"h":6,"fill":"#40FFFFFF"}]},
+{"type":"circle","x":"90 + 78 * sin(dayProgress * 3.6)","y":"90 - 78 * cos(dayProgress * 3.6)","w":20,"h":20,"fill":"#FFC857","shadow":{"blur":14,"color":"#FFFFC857"}},
+{"type":"text","x":30,"y":66,"w":140,"h":46,"text":"{hour12}","fontSize":48,"weight":700,"align":"center","fill":"#FFFFFF"},
+{"type":"text","x":30,"y":114,"w":140,"h":24,"text":"{dayName}","case":"upper","fontSize":16,"letterSpacing":0.2,"align":"center","fill":"#B9B6E8"}]}""",
+        """{"frond":1,"name":"Shortcuts","size":{"cols":4,"rows":1},
+"background":{"fill":"@surface","radius":32},"layers":[
+{"type":"rect","x":14,"y":20,"w":118,"h":60,"radius":30,"fill":"@primaryContainer","tap":{"action":"open_settings","panel":"wifi"}},
+{"type":"text","x":14,"y":20,"w":118,"h":60,"text":"Wi-Fi","fontSize":19,"align":"center","fill":"@onPrimaryContainer"},
+{"type":"rect","x":141,"y":20,"w":118,"h":60,"radius":30,"fill":"@primaryContainer","tap":{"action":"open_settings","panel":"bluetooth"}},
+{"type":"text","x":141,"y":20,"w":118,"h":60,"text":"Bluetooth","fontSize":19,"align":"center","fill":"@onPrimaryContainer"},
+{"type":"rect","x":268,"y":20,"w":118,"h":60,"radius":30,"fill":"@primaryContainer","tap":{"action":"open_calendar"}},
+{"type":"text","x":268,"y":20,"w":118,"h":60,"text":"Calendar","fontSize":19,"align":"center","fill":"@onPrimaryContainer"}]}""",
     )
 }

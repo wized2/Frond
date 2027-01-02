@@ -188,6 +188,16 @@ open class FrondWidgetProvider : AppWidgetProvider() {
             return root
         }
 
+        private fun settingsAction(panel: String) = when (panel) {
+            "wifi" -> android.provider.Settings.ACTION_WIFI_SETTINGS
+            "bluetooth" -> android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
+            "battery" -> Intent.ACTION_POWER_USAGE_SUMMARY
+            "display" -> android.provider.Settings.ACTION_DISPLAY_SETTINGS
+            "sound" -> android.provider.Settings.ACTION_SOUND_SETTINGS
+            "storage" -> android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS
+            else -> android.provider.Settings.ACTION_SETTINGS
+        }
+
         private fun activity(context: Context, intent: Intent): PendingIntent =
             PendingIntent.getActivity(
                 context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -204,6 +214,11 @@ open class FrondWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
                 "open_alarms" -> activity(context, Intent(AlarmClock.ACTION_SHOW_ALARMS))
+                "open_calendar" -> activity(
+                    context,
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR),
+                )
+                "open_settings" -> activity(context, Intent(settingsAction(tap.target)))
                 "open_app" -> context.packageManager.getLaunchIntentForPackage(tap.target)
                     ?.let { activity(context, it) }
                 else -> activity(context, Intent(Intent.ACTION_VIEW, Uri.parse(tap.target)))

@@ -1,0 +1,6 @@
+{"frond":1,"name":"Greeting","size":{"cols":4,"rows":2},
+"background":{"fill":{"type":"linear","angle":135,"colors":["#FDEBD0","#F5B7B1"]},"radius":32},"layers":[
+{"type":"text","x":24,"y":28,"w":352,"h":56,"text":"{greeting}","fontSize":44,"weight":700,"fit":"shrink","fill":"#4A2C2A"},
+{"type":"text","x":24,"y":88,"w":352,"h":30,"text":"{dayLong}, {day} {monthLong}","fontSize":21,"fit":"shrink","fill":"#6E4B47"},
+{"type":"bar","x":24,"y":140,"w":352,"h":10,"value":"dayProgress","radius":5,"track":"#33000000","fill":"#C0563F"},
+{"type":"text","x":24,"y":158,"w":352,"h":22,"text":"{round(dayProgress)}% of today","case":"upper","fontSize":14,"letterSpacing":0.15,"fill":"#6E4B47"}]}

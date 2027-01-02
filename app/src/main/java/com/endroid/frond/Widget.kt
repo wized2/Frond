@@ -51,10 +51,10 @@ object Parser {
         "gloss", "blur", "backdropBlur", "sides", "inner", "amplitude", "waves", "phase",
     )
     private val NAMES = setOf(
-        "monthName", "dayName", "nextAlarm", "nextEvent", "nextEventTime",
+        "monthName", "dayName", "monthLong", "dayLong", "greeting", "nextAlarm", "nextEvent", "nextEventTime",
         "event2", "event2Time", "event3", "event3Time",
     )
-    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit", "mode", "target", "code", "blend")
+    private val STRINGS = listOf("d", "cap", "font", "align", "format", "color", "src", "fit", "mode", "target", "code", "blend", "case")
 
     /** Theme color names usable instead of hex, with fallbacks for tests and old Android. */
     val DEFAULT_THEME = mapOf(
@@ -62,6 +62,8 @@ object Parser {
         "onPrimaryContainer" to 0xFFDBE1FF, "secondary" to 0xFFC1C5DD, "tertiary" to 0xFFE3BADA,
         "surface" to 0xFF1B1B1F, "onSurface" to 0xFFE4E2E6, "muted" to 0xFFC6C6D0,
     ).mapValues { it.value.toInt() }
+
+    val SETTINGS = listOf("main", "wifi", "bluetooth", "battery", "display", "sound", "storage")
 
     private var theme = DEFAULT_THEME
 
@@ -178,7 +180,12 @@ object Parser {
     }
 
     private fun tap(o: JSONObject): Tap = when (val action = o.optString("action")) {
-        "refresh", "open_alarms" -> Tap(action, "")
+        "refresh", "open_alarms", "open_calendar" -> Tap(action, "")
+        "open_settings" -> {
+            val panel = o.optString("panel", "main")
+            if (panel !in SETTINGS) throw FrondError("open_settings \"panel\" is one of ${SETTINGS.joinToString()}.")
+            Tap(action, panel)
+        }
         "open_app" -> Tap(action, o.optString("package").ifEmpty { throw FrondError("open_app needs \"package\".") })
         "open_url" -> {
             val url = o.optString("url")

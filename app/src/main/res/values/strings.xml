@@ -16,7 +16,7 @@
     <string name="broken_widget">Needs fixing</string>
     <string name="delete">Delete</string>
     <string name="delete_widget">Delete %1$s?</string>
-    <string name="back">← Back</string>
+    <string name="back">Back</string>
     <string name="edit_code">Edit code</string>
     <string name="step_copy">Make it with your AI</string>
     <string name="step_describe">Copy the prompt, describe your widget, then paste the code it gives you.</string>
@@ -49,4 +49,9 @@
     <string name="customize">Customize</string>
     <string name="allow_calendar">Allow calendar access</string>
     <string name="share_short">Share</string>
+    <string name="tagline">Widgets designed by your AI</string>
+    <string name="gallery">Community widgets</string>
+    <string name="star">Star on GitHub</string>
+    <string name="browse_templates">Browse templates</string>
+    <string name="widget_size">%1$d × %2$d widget</string>
 </resources>

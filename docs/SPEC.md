@@ -68,6 +68,8 @@ Colors may also be wallpaper theme names: `@primary`, `@onPrimary`, `@primaryCon
 
 More values: `year`, `yearday`, `ram`, `storage`, `ramFree`, `storageFree`, `{nextAlarm}`. More functions: `floor`, `ceil`, `abs`, `if`. More actions: `open_alarms`.
 
+Also: text takes `"fit": "shrink"` (shrinks to fit `w`) and `"case"` (`upper`, `lower`). Values: `hour12`, `{monthLong}`, `{dayLong}`, `{greeting}`. Functions: `sin`, `cos` (degrees), `sqrt`, `clamp`. Actions: `open_calendar`, `open_settings` with `panel` (`main`, `wifi`, `bluetooth`, `battery`, `display`, `sound`, `storage`).
+
 `rect`, `circle` and the background take `grain` (0 to 1) and `innerGlow` (`blur`, `color`). Paints may be `auto` (readable on what is underneath) or `auto_accent`.
 
 Calendar: `{nextEvent}`, `{nextEventTime}`, `{event2}`, `{event3}` and their times, and the value `events`.

@@ -1,0 +1,7 @@
+{"frond":1,"name":"Sun dial","size":{"cols":2,"rows":2},
+"background":{"fill":"#14132B","radius":36},"layers":[
+{"type":"group","repeat":24,"layers":[
+{"type":"circle","x":"97 + 78 * sin(i * 15)","y":"97 - 78 * cos(i * 15)","w":6,"h":6,"fill":"#40FFFFFF"}]},
+{"type":"circle","x":"90 + 78 * sin(dayProgress * 3.6)","y":"90 - 78 * cos(dayProgress * 3.6)","w":20,"h":20,"fill":"#FFC857","shadow":{"blur":14,"color":"#FFFFC857"}},
+{"type":"text","x":30,"y":66,"w":140,"h":46,"text":"{hour12}","fontSize":48,"weight":700,"align":"center","fill":"#FFFFFF"},
+{"type":"text","x":30,"y":114,"w":140,"h":24,"text":"{dayName}","case":"upper","fontSize":16,"letterSpacing":0.2,"align":"center","fill":"#B9B6E8"}]}

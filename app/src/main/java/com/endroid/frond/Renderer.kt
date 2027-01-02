@@ -74,6 +74,7 @@ class Data(
                         .coerceIn(0, 100).toDouble(),
                     "charging" to if (battery.isCharging) 1.0 else 0.0,
                     "hour" to c.get(Calendar.HOUR_OF_DAY).toDouble(),
+                    "hour12" to ((c.get(Calendar.HOUR_OF_DAY) + 11) % 12 + 1).toDouble(),
                     "minute" to c.get(Calendar.MINUTE).toDouble(),
                     "day" to c.get(Calendar.DAY_OF_MONTH).toDouble(),
                     "month" to (c.get(Calendar.MONTH) + 1).toDouble(),
@@ -82,6 +83,14 @@ class Data(
                 agenda + mapOf(
                     "monthName" to SimpleDateFormat("MMM", Locale.getDefault()).format(date),
                     "dayName" to SimpleDateFormat("EEE", Locale.getDefault()).format(date),
+                    "monthLong" to SimpleDateFormat("MMMM", Locale.getDefault()).format(date),
+                    "dayLong" to SimpleDateFormat("EEEE", Locale.getDefault()).format(date),
+                    "greeting" to when (c.get(Calendar.HOUR_OF_DAY)) {
+                        in 5..11 -> "Good morning"
+                        in 12..16 -> "Good afternoon"
+                        in 17..21 -> "Good evening"
+                        else -> "Good night"
+                    },
                     "nextAlarm" to (alarm?.let {
                         android.text.format.DateFormat.getTimeFormat(context).format(Date(it.triggerTime))
                     } ?: "--"),
@@ -527,12 +536,17 @@ object Renderer {
         }
 
         private fun text(layer: Layer, box: RectF, alpha: Float) {
-            val value = layer.text.joinToString("") { part ->
+            val joined = layer.text.joinToString("") { part ->
                 when (part) {
                     is Placeholder -> data.names[part.name].orEmpty()
                     is Expr -> format(part.eval(values))
                     else -> part.toString()
                 }
+            }
+            val value = when (layer.strings["case"]) {
+                "upper" -> joined.uppercase(Locale.getDefault())
+                "lower" -> joined.lowercase(Locale.getDefault())
+                else -> joined
             }
             val brush = brush(solve(layer.fill ?: Paint("auto", 0f, intArrayOf(-1)), box), box, alpha)
             brush.textSize = layer.num("fontSize", 16f)
@@ -544,6 +558,11 @@ object Renderer {
             if (lines > 1) {
                 paragraph(layer, box, brush, value, lines)
                 return
+            }
+            // "fit": "shrink" makes long text smaller instead of letting it run out of its box.
+            if (layer.strings["fit"] == "shrink") {
+                val wide = brush.measureText(value)
+                if (wide > box.width() && box.width() > 0) brush.textSize *= box.width() / wide
             }
             val x = when (layer.strings["align"]) {
                 "center" -> box.centerX().also { brush.textAlign = Brush.Align.CENTER }

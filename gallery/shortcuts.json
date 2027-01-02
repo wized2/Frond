@@ -1,0 +1,8 @@
+{"frond":1,"name":"Shortcuts","size":{"cols":4,"rows":1},
+"background":{"fill":"@surface","radius":32},"layers":[
+{"type":"rect","x":14,"y":20,"w":118,"h":60,"radius":30,"fill":"@primaryContainer","tap":{"action":"open_settings","panel":"wifi"}},
+{"type":"text","x":14,"y":20,"w":118,"h":60,"text":"Wi-Fi","fontSize":19,"align":"center","fill":"@onPrimaryContainer"},
+{"type":"rect","x":141,"y":20,"w":118,"h":60,"radius":30,"fill":"@primaryContainer","tap":{"action":"open_settings","panel":"bluetooth"}},
+{"type":"text","x":141,"y":20,"w":118,"h":60,"text":"Bluetooth","fontSize":19,"align":"center","fill":"@onPrimaryContainer"},
+{"type":"rect","x":268,"y":20,"w":118,"h":60,"radius":30,"fill":"@primaryContainer","tap":{"action":"open_calendar"}},
+{"type":"text","x":268,"y":20,"w":118,"h":60,"text":"Calendar","fontSize":19,"align":"center","fill":"@onPrimaryContainer"}]}

@@ -10,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -147,12 +148,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (next == Screen.HOME) {
+            bar.subtitle = getString(R.string.tagline)
             bar.menu.add(R.string.import_widgets).setOnMenuItemClickListener {
                 importWidgets()
                 true
             }
             bar.menu.add(R.string.export_widgets).setOnMenuItemClickListener {
                 exportWidgets()
+                true
+            }
+            bar.menu.add(R.string.gallery).setOnMenuItemClickListener {
+                browse(GALLERY_URL)
+                true
+            }
+            bar.menu.add(R.string.star).setOnMenuItemClickListener {
+                browse(REPO_URL)
                 true
             }
         }
@@ -187,6 +197,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(root)
         column.alpha = 0f
         column.animate().alpha(1f).setDuration(180)
+    }
+
+    private fun browse(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
     private fun open(next: String, id: String?, to: Screen) {
@@ -254,41 +268,72 @@ class MainActivity : AppCompatActivity() {
         if (tab == 1) {
             grid(column, Templates.all.map { null to it })
         } else if (saved.isEmpty()) {
-            column.add(card(text(getString(R.string.empty_widgets), M.style.TextAppearance_Material3_BodyLarge)))
+            column.add(
+                card(
+                    text(getString(R.string.empty_widgets), M.style.TextAppearance_Material3_BodyLarge),
+                    button(R.layout.button_tonal, R.string.browse_templates, R.drawable.ic_eye) {
+                        tab = 1
+                        show(Screen.HOME)
+                    },
+                ),
+            )
         } else {
             grid(column, saved.map { it.first to it.second })
         }
     }
 
+    /** Small widgets sit two to a row and wide ones get their own, each in its real shape. */
     private fun grid(column: LinearLayout, items: List<Pair<String?, String>>) {
         val gap = dp(12)
-        val cell = (resources.displayMetrics.widthPixels - dp(32) - gap) / 2
-        items.chunked(2).forEach { pair ->
-            val row = LinearLayout(this)
-            pair.forEachIndexed { n, (id, saved) ->
-                val params = LinearLayout.LayoutParams(cell, ViewGroup.LayoutParams.WRAP_CONTENT)
-                if (n > 0) params.leftMargin = gap
-                row.addView(tile(id, saved, cell), params)
+        val full = resources.displayMetrics.widthPixels - dp(32)
+        val half = (full - gap) / 2
+        var open: LinearLayout? = null
+        var shown = 0
+        items.forEach { (id, saved) ->
+            val widget = runCatching { Parser.parse(saved, Theme.colors(this)) }.getOrNull()
+            val wide = widget != null && widget.cols > widget.rows
+            val view = tile(id, saved, widget, if (wide) full else half)
+            val row = open
+            if (wide) {
+                column.add(view)
+                enter(view, shown++)
+            } else if (row == null) {
+                val next = LinearLayout(this)
+                next.addView(view, LinearLayout.LayoutParams(half, ViewGroup.LayoutParams.WRAP_CONTENT))
+                column.add(next)
+                enter(view, shown++)
+                open = next
+            } else {
+                val params = LinearLayout.LayoutParams(half, ViewGroup.LayoutParams.WRAP_CONTENT)
+                params.leftMargin = gap
+                row.addView(view, params)
+                enter(view, shown++)
+                open = null
             }
-            column.add(row)
         }
     }
 
+    private fun enter(view: View, position: Int) {
+        view.alpha = 0f
+        view.translationY = dp(16).toFloat()
+        view.animate().alpha(1f).translationY(0f).setStartDelay(minOf(position, 6) * 35L).setDuration(220)
+    }
+
     /** A widget in the grid. Templates have no id. */
-    private fun tile(id: String?, saved: String, size: Int): View {
-        val art = ImageView(this)
-        var name = getString(R.string.broken_widget)
-        try {
-            val widget = Parser.parse(saved, Theme.colors(this))
-            name = widget.name
-            art.setImageBitmap(Renderer.render(widget, Data.now(this), size, size, images(), true).bitmap)
-        } catch (e: FrondError) {
-            // Still listed, so it can be opened, fixed or deleted.
+    private fun tile(id: String?, saved: String, widget: Widget?, width: Int): View {
+        val art = ImageView(this).apply { adjustViewBounds = true }
+        val name = widget?.name ?: getString(R.string.broken_widget)
+        val inside = width - dp(24)
+        if (widget != null) {
+            // Capped so a long list stays light on memory; the view scales it to fit.
+            val pixels = inside.coerceIn(1, 720)
+            val height = (pixels * widget.rows / widget.cols).coerceAtLeast(1)
+            art.setImageBitmap(Renderer.render(widget, Data.now(this), pixels, height, images(), true).bitmap)
         }
         val inner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            addView(art, size - dp(20), size - dp(20))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            addView(art, inside, ViewGroup.LayoutParams.WRAP_CONTENT)
             add(text(name, M.style.TextAppearance_Material3_LabelLarge).apply { maxLines = 1 }, 8)
         }
         return MaterialCardView(this).apply {
@@ -296,6 +341,7 @@ class MainActivity : AppCompatActivity() {
             strokeWidth = 0
             setCardBackgroundColor(themeColor(M.attr.colorSurfaceContainer))
             addView(inner)
+            contentDescription = name
             setOnClickListener { open(saved, id, Screen.PREVIEW) }
             if (id != null) {
                 setOnLongClickListener {
@@ -303,6 +349,35 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
             }
+        }
+    }
+
+    /** The preview sits on a soft wallpaper-like backdrop, so see-through widgets look as they will. */
+    private fun stage(art: View, name: String, size: String): View {
+        val backdrop = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                themeColor(M.attr.colorPrimaryContainer),
+                themeColor(M.attr.colorSurfaceContainerHighest),
+                themeColor(M.attr.colorTertiaryContainer),
+            ),
+        )
+        backdrop.cornerRadius = dp(28).toFloat()
+        val area = FrameLayout(this).apply {
+            background = backdrop
+            setPadding(dp(16), dp(32), dp(16), dp(32))
+            addView(
+                art,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+                ),
+            )
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            add(area, 0)
+            add(text(name, M.style.TextAppearance_Material3_TitleLarge), 16)
+            add(text(size, M.style.TextAppearance_Material3_BodyMedium), 2)
         }
     }
 
@@ -400,12 +475,14 @@ class MainActivity : AppCompatActivity() {
     private fun preview(column: LinearLayout) {
         val art = ImageView(this).apply { adjustViewBounds = true }
         val name: String
+        val size: String
         try {
             val widget = Parser.parse(code, Theme.colors(this))
             val width = (resources.displayMetrics.widthPixels - dp(64)).coerceIn(1, 900)
             val height = width * widget.rows / widget.cols
             art.setImageBitmap(Renderer.render(widget, Data.now(this), width, height, images(), true).bitmap)
             name = widget.name
+            size = getString(R.string.widget_size, widget.cols, widget.rows)
             art.contentDescription = name
         } catch (e: FrondError) {
             val message = e.message.orEmpty()
@@ -422,7 +499,7 @@ class MainActivity : AppCompatActivity() {
             column.add(button(R.layout.button_text, R.string.edit, R.drawable.ic_edit) { show(Screen.CREATE) }, 8)
             return
         }
-        column.add(card(art, text(name, M.style.TextAppearance_Material3_TitleMedium)), 0)
+        column.add(stage(art, name, size), 0)
         if (needsCalendar()) {
             column.add(
                 button(R.layout.button_tonal, R.string.allow_calendar, R.drawable.ic_eye) {
@@ -537,7 +614,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun images(): (String) -> Bitmap? = { Images.load(this, it) }
 
-    /** docs/PROMPT.md is packaged into the app, so it always matches this version's renderer. */
+    /** The skill in docs/ is packaged into the app, so it always matches this version's renderer. */
     private fun fullPrompt(): String {
         val prompt = assets.open("frond-widget/SKILL.md").bufferedReader().use { it.readText() }
         val names = Images.names(this)
@@ -600,6 +677,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        private const val REPO_URL = "https://github.com/wized2/Frond"
+        private const val GALLERY_URL = "https://github.com/wized2/Frond/tree/beta/gallery"
+
         const val PICK_IMAGE = 1
         const val EXPORT = 2
         const val IMPORT = 3

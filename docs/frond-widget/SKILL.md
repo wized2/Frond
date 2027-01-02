@@ -3,7 +3,7 @@ name: frond-widget
 description: Writes Android home screen widgets as Frond widget JSON. Use when the user wants to create, restyle or fix a widget for the Frond app, or pastes a Frond error message.
 license: MIT
 metadata:
-  version: "0.2"
+  version: "0.3"
 ---
 
 # Frond widgets
@@ -61,7 +61,7 @@ Every layer has `type`, `x`, `y`, `w`, `h`. Optional: `opacity` (0 to 1), `rotat
 
 `cap` is `round` or `butt`. Stroked shapes also take `dash`, such as `[8, 4]`.
 
-Text also takes `maxLines` (wraps inside `w`), `letterSpacing` (in ems, such as 0.15) and `italic` (1). It is one line unless `maxLines` is set, centered vertically in its box. Strokes are centered on the shape's edge.
+Text takes `"fit": "shrink"` to shrink long text into `w` (use it for event titles and greetings) and `"case": "upper"` or `"lower"`. Text also takes `maxLines` (wraps inside `w`), `letterSpacing` (in ems, such as 0.15) and `italic` (1). It is one line unless `maxLines` is set, centered vertically in its box. Strokes are centered on the shape's edge.
 
 `clock` and `timer` are live: they always sit above everything else, can't rotate, use system fonts and take a solid `color` only. Use `clock` to show the time.
 
@@ -98,13 +98,13 @@ Anywhere a color goes, you may use the phone's wallpaper colors, which follow li
 
 ## Data
 
-`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday), `year`, `yearday`, `ram` and `storage` (percent used), `ramFree` and `storageFree` (GB). In text only: `{monthName}` (such as Dec), `{dayName}` (such as Thu) `{nextAlarm}`, and from the calendar `{nextEvent}`, `{nextEventTime}`, `{event2}`, `{event2Time}`, `{event3}`, `{event3Time}`. `daysInMonth`, `week`, `dayProgress` and `yearProgress` (0 to 100) are numbers too. `events` is how many of those exist (0 to 3). Event titles can be long, so give them the full width.
+`battery` (0 to 100), `charging` (0 or 1), `hour`, `minute`, `day`, `month`, `weekday` (1 is Monday), `year`, `yearday`, `ram` and `storage` (percent used), `ramFree` and `storageFree` (GB). `hour12` is 1 to 12. In text only: `{monthName}` (such as Dec), `{monthLong}`, `{dayName}` (such as Thu), `{dayLong}`, `{greeting}` (such as Good evening), `{nextAlarm}`, and from the calendar `{nextEvent}`, `{nextEventTime}`, `{event2}`, `{event2Time}`, `{event3}`, `{event3Time}`. `daysInMonth`, `week`, `dayProgress` and `yearProgress` (0 to 100) are numbers too. `events` is how many of those exist (0 to 3). Event titles can be long, so give them the full width.
 
-Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`, `floor`, `ceil`, `abs`, `if(condition, a, b)`. In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
+Numeric fields can be expressions: `"sweep": "battery * 3.6"`. Operators: `+ - * / %`, comparisons, parentheses, `min`, `max`, `round`, `floor`, `ceil`, `abs`, `sqrt`, `sin` and `cos` (degrees; place things on a circle), `clamp(value, low, high)`, `if(condition, a, b)`. In text, braces hold a value or expression: `"{battery}%"`, `"{round(hour / 24 * 100)}%"`.
 
 ## Tap
 
-`{ "action": "open_app", "package": "..." }`, `{ "action": "open_url", "url": "https://..." }` `{ "action": "open_alarms" }` or `{ "action": "refresh" }`.
+`{ "action": "open_app", "package": "..." }`, `{ "action": "open_url", "url": "https://..." }` `{ "action": "open_alarms" }`, `{ "action": "open_calendar" }`, `{ "action": "open_settings", "panel": "wifi" }` (`main`, `wifi`, `bluetooth`, `battery`, `display`, `sound`, `storage`) or `{ "action": "refresh" }`.
 
 ## Limits
 
