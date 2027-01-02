@@ -119,7 +119,7 @@ private class ExprParser(private val s: String) {
                 ?: throw FrondError("bad number \"${s.substring(start, i)}\"")
             return Expr { n }
         }
-        while (i < s.length && s[i].isLetter()) i++
+        while (i < s.length && s[i].isLetterOrDigit()) i++
         val name = s.substring(start, i)
         return when (name) {
             "" -> throw FrondError("incomplete expression \"$s\"")
